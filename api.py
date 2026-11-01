@@ -1,11 +1,10 @@
 from sabis import SDPSession
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 config = dotenv_values(".env")
 sdp = SDPSession().login(
-    username=config['username'],
-    password=config['password']
+    username=config['USERNAME'],
+    password=config['PASSWORD']
 )
 
-sdp.logout()
 print(sdp.get_user_info())
