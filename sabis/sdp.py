@@ -38,6 +38,8 @@ class SDPSession:
         )
         self.cookies_jar.update(get_cookies(response))
 
+        self.is_logged_in = False
+
     @require_auth
     def get_user_info(self):
         return SDPLaterData.from_dict(requests.get(
