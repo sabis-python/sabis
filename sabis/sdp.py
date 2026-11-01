@@ -2,23 +2,24 @@ import functools
 import requests
 
 from .account_info import SDPLaterData
+from .document_info import Menu
 from .exceptions import NotLoggedIn
 from .login import login
 from .utils import get_cookies
 
 
-def require_auth(func=None, *, require_scid: bool = False):
+def require_auth(func=None, *, require_data: bool = False):
     # If used with parentheses, func will be None, so we return a partial with the argument pre-filled
     if func is None:
-        return functools.partial(require_auth, require_scid=require_scid)
+        return functools.partial(require_auth, require_data=require_data)
 
     @functools.wraps(func)
     def wrapper(self, *args, **kwargs):
         if not self.is_logged_in:
             raise NotLoggedIn("You must login before using this function!")
 
-        if require_scid and getattr(self, "scid", None) is None:
-            raise Exception("SCID is not defined... Possibly, bugs will occur!")
+        if require_data and getattr(self, "sdp_data", None) is None:
+            raise Exception("SDP Later Data is not defined... Possibly, bugs will occur!")
 
         return func(self, *args, **kwargs)
     return wrapper
@@ -26,15 +27,16 @@ def require_auth(func=None, *, require_scid: bool = False):
 class SDPSession:
     def __init__(self):
         self.is_logged_in = False
-        self.scid = None
+        self.sdp_data: SDPLaterData|None = None
+        self.menus: list[Menu] = []
 
     def login(self, username: str,  password: str):
-        cookies_jar, scid = login(username, password)
+        cookies_jar = login(username, password)
 
         self.cookies_jar = cookies_jar
         self.is_logged_in = True
-        self.scid = scid
 
+        self.sdp_data = self.get_user_info()
         return self
 
     def logout(self):
@@ -44,7 +46,6 @@ class SDPSession:
             allow_redirects = True
         )
         self.cookies_jar.update(get_cookies(response))
-
         self.is_logged_in = False
 
     @require_auth
@@ -54,10 +55,45 @@ class SDPSession:
             cookies = self.cookies_jar
         ).json())
 
-    @require_auth(require_scid = True)
-    def get_current_academic_year(self):
+    @require_auth(require_data = True)
+    def _get_request_with_scid(self, url, *args, **kwargs):
         return requests.get(
-            "https://sdpres.sabis.net/api/school/currentprevacadyear",
+            url,
+            *args,
+            **kwargs,
             cookies = self.cookies_jar,
-            headers = {'scid': self.scid}
-        ).json()[0]
+            headers = {'scid': self.sdp_data.school.id}
+        ).json()
+
+    def get_current_academic_year(self):
+        return self._get_request_with_scid("https://sdpres.sabis.net/api/school/currentprevacadyear")[0]
+
+    def _handle_subitem(self, menu_item):
+        subitems = []
+        for subitem in menu_item['SubItems']:
+            subitems.append(
+                Menu.from_dict(data = subitem, session = self)
+            )
+        return subitems
+
+    @require_auth(require_data = True)
+    def get_menu_items(self):
+        MENU_URL = "https://sdpres.sabis.net/api/module/menuItems?accountId={}&selectedAccountId={}&savedAccountId=true"
+        MENU_URL = MENU_URL.format(self.sdp_data.identifier.account_id, self.sdp_data.identifier.account_id)
+
+        menu_items = requests.get(
+            MENU_URL,
+            cookies = self.cookies_jar,
+            headers = {'scid': self.sdp_data.school.id}
+        ).json()
+
+        for menu_item in menu_items:
+            if menu_item.get('SubItems', None) is not None:
+                subitems = self._handle_subitem(menu_item)
+                self.menus += subitems
+            else:
+                self.menus.append(
+                    Menu.from_dict(data = menu_item, session = self)
+                )
+
+        return self.menus.copy()

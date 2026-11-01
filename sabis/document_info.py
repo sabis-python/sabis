@@ -35,11 +35,12 @@ class Menu:
     url: str
 
     is_active: bool
+    sdp_session: "SDPSession" = field(repr = False)
     extra_item_info: dict[str, Any] = field(default_factory = dict, repr = False)
     extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
 
     @classmethod
-    def from_dict(cls, data: dict):
+    def from_dict(cls, data: dict, session: "SDPSession"):
         if not data:
             raise ValueError("Input Dictionary to MenuItem must not be blank!")
 
@@ -53,19 +54,32 @@ class Menu:
 
             is_active = data_copy.pop('IsActive'),
             extra_item_info = inner,
-            extra_info = data_copy
+            extra_info = data_copy,
+            sdp_session = session,
         )
+
+    def get_categories(self):
+        CAT_URL = f"https://sdpres.sabis.net/api/document?menuId={self.id}"
+
+        categories = []
+        categories_json = self.sdp_session._get_request_with_scid(CAT_URL)
+        for category in categories_json:
+            categories.append(Category.from_dict(category, session = self.sdp_session, parent_menu = self))
+
+        return categories
+
 
 @dataclass
 class Category:
     id: int
     name: str
+    sdp_session: "SDPSession" = field(repr = False)
 
     parent_menu: Menu|None = None
     extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
 
     @classmethod
-    def from_dict(cls, data: dict, parent_menu: Menu|None = None):
+    def from_dict(cls, data: dict, session: "SDPSession", parent_menu: Menu|None = None):
         if not data:
             raise ValueError("Input Dictionary to MenuItem must not be blank!")
 
@@ -75,5 +89,6 @@ class Category:
             id = data_copy.pop('CategoryId'),
             name = data_copy.pop('CategoryDescription'),
             extra_info = data_copy,
-            parent_menu = parent_menu
+            parent_menu = parent_menu,
+            sdp_session = session
         )

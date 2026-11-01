@@ -7,4 +7,4 @@ sdp = SDPSession().login(
     password=config['PASSWORD']
 )
 
-print(sdp.get_current_academic_year())
+print(sdp.get_menu_items()[0].get_categories())

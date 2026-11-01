@@ -41,7 +41,7 @@ def login(username: str, password: str):
         )
         session.cookies.update(get_cookies(login_response))
         if (login_response.url == initial_response.url):
-            raise IncorrectAuthentication("Most likely your username and password are incorrect!")
+            raise IncorrectAuthentication("Most likely your username and password are incorrect! Response: " + login_response.text)
         elif '/connect/authorize' in login_response.url:
             pass
         else:
@@ -60,9 +60,4 @@ def login(username: str, password: str):
         session.cookies.update(get_cookies(login_response))
 
         assert HOME_URL in authorization_response.url
-
-        parsed_auth_url = urlparse(authorization_response.url)
-        scids = parse_qs(parsed_auth_url.query).get('scid', '')
-        scid = scids[0]
-
-        return session.cookies, scid
+        return session.cookies
