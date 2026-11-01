@@ -1,10 +1,12 @@
-import requests
-from .exceptions import NotLoggedIn
+import functools  # noqa: EXE002
 
-from .account_info import SDPInitialData, SDPLaterData
+import requests
+
+from .account_info import SDPLaterData
+from .exceptions import NotLoggedIn
 from .login import login
 from .utils import get_cookies
-import functools
+
 
 def require_auth(func):
     @functools.wraps(func)  # Preserves metadata of the original function

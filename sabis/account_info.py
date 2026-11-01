@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
-from typing import Any
 from datetime import datetime
 from enum import Enum
+from typing import Any
 
 @dataclass(frozen = True, kw_only = True)
 class Name:
