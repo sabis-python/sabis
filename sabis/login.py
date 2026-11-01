@@ -1,4 +1,5 @@
 from bs4 import BeautifulSoup
+from urllib.parse import parse_qs, urlparse
 
 import requests
 import html, json, base64
@@ -59,4 +60,9 @@ def login(username: str, password: str):
         session.cookies.update(get_cookies(login_response))
 
         assert HOME_URL in authorization_response.url
-        return session.cookies
+
+        parsed_auth_url = urlparse(authorization_response.url)
+        scids = parse_qs(parsed_auth_url.query).get('scid', '')
+        scid = scids[0]
+
+        return session.cookies, scid

@@ -7,4 +7,4 @@ sdp = SDPSession().login(
     password=config['PASSWORD']
 )
 
-print(sdp.get_user_info())
+print(sdp.get_current_academic_year())
