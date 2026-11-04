@@ -154,13 +154,13 @@ class Document:
         )
 
     @property
-    def download_url(self):
+    def download_url(self) -> str:
         return f"https://sdpres.sabis.net/api/download/read/{self.download_document_id}?" \
                 f"documentSchoolDestinationId={self.document_school_id}&schoolId={self.sdp_session.sdp_data.school.id}&userAccountId={self.sdp_session.sdp_data.identifier.account_id}"
 
     def download_document(self, path: str|Path):
         if isinstance(path, str):
-            path: Path = Path(str)
+            path: Path = Path(path)
 
         file_path = path / self.name if path.is_dir() else path
         with file_path.open('wb') as fhandle, requests.get(self.download_url, cookies = self.sdp_session.cookies_jar, stream = True) as response:
