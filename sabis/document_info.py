@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import requests, shutil
+from pydantic import BaseModel, ConfigDict, Field
+
 from .orm import QuerySet
-from .universal_info import WeekData, Week, Subject, SubjectData
+from .universal_info import Subject, SubjectData, WeekData, Week
+from .utils import wire
 
 UNITS = {
     "K": 1024,
@@ -15,24 +17,28 @@ UNITS = {
 }
 
 
-@dataclass
-class Menu:
-    id: int
-    name: str
-    url: str
+def require_not_empty_dict(data: Any, cls: type) -> None:
+    if not data:
+        raise ValueError(f"Input Dictionary to {cls.__name__} must not be blank!")
 
-    is_active: bool
-    sdp_session: SDPSession = field(repr = False)
-    extra_item_info: dict[str, Any] = field(default_factory = dict, repr = False)
-    extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
+
+class Menu(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
+
+    id: int = wire("MenuItemId")
+    name: str = wire("MenuItemDescription")
+    url: str = wire("ComponentURL")
+    is_active: bool = wire("IsActive")
+    # SDPSession; typed Any to avoid a circular import (same as the original file)
+    sdp_session: Any = Field(repr=False, exclude=True)
+    extra_item_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
+    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
     @classmethod
-    def from_dict(cls, data: dict, session: SDPSession):
-        if not data:
-            raise ValueError("Input Dictionary to MenuItem must not be blank!")
-
-        data_copy: dict = data.copy()
-        inner: dict = data_copy.pop('Item').copy()
+    def from_dict(cls, data: dict, session: Any) -> Menu:
+        require_not_empty_dict(data, cls)
+        data_copy = dict(data)
+        inner = dict(data_copy.pop("Item") or {})
 
         return cls(
             id = inner.pop('MenuItemId'),
@@ -56,85 +62,89 @@ class Menu:
         return QuerySet(categories)
 
 
-@dataclass
-class Category:
-    id: int
-    name: str
-    sdp_session: SDPSession = field(repr = False)
+class Category(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
 
-    parent_menu: Menu
-    extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
+    id: int = wire("CategoryId")
+    name: str = wire("CategoryDescription")
+    sdp_session: Any = Field(repr=False, exclude=True)
+    parent_menu: Menu = Field(repr=False, exclude=True)
+    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
     @classmethod
-    def from_dict(cls, data: dict, session: SDPSession, parent_menu: Menu):
-        if not data:
-            raise ValueError("Input Dictionary to MenuItem must not be blank!")
-
-        data_copy = data.copy()
+    def from_dict(cls, data: dict, session: Any, parent_menu: Menu) -> Category:
+        require_not_empty_dict(data, cls)
+        data_copy = dict(data)
+        extras = {key: data_copy.pop(key) for key in data_copy if key not in ("CategoryId", "CategoryDescription")}
 
         return cls(
             id = data_copy.pop('CategoryId'),
             name = data_copy.pop('CategoryDescription'),
             extra_info = data_copy,
             parent_menu = parent_menu,
-            sdp_session = session
+            sdp_session = session,
+            extra_info = extras
         )
 
-    def get_documents(self) -> QuerySet[Document]:
-        DOC_URL = f"https://sdpres.sabis.net/api/download/getdownloads/-1/{self.id}?term=-1&categoryId={self.id}&accountId={self.sdp_session.sdp_data.identifier.account_id}&menuId={self.parent_menu.id}"
+    def get_documents(self) -> QuerySet:
+        DOC_URL = "https://sdpres.sabis.net/api/download/getdownloads/-1/{}?term=-1&categoryId={}&accountId={}&menuId={}"
+        DOC_URL = DOC_URL.format(self.id, self.id, self.sdp_session.sdp_data.identifier.account_id, self.parent_menu.id)
 
-        documents = []
         documents_json = self.sdp_session._get_request_with_scid(DOC_URL)
 
+        documents = []
         for document in documents_json:
             documents.append(Document.from_dict(document, parent_category=self, session=self.sdp_session))
 
         return QuerySet(documents)
 
-@dataclass
-class Document:
-    document_school_id: int
-    download_document_id: int
-    name: str
 
-    is_read: bool
-    size: int # bytes
+class Document(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
 
-    week: WeekData
-    subject: SubjectData
-    sdp_session: SDPSession = field(repr = False)
-    parent_category: Category|None = None
-    extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
+    document_school_id: int = wire("DocumentSchoolLinkId")
+    download_document_id: int = wire("DownloadDocumentId")
+    name: str = wire("Name")
+    is_read: bool = wire("IsRead")
+    size: int  # bytes (computed from Size * SizeUnit)
+    week: WeekData = Field(repr=False, exclude=True)
+    subject: SubjectData = Field(repr = False, exclude = True)
+    sdp_session: Any = Field(repr=False, exclude=True)
+    parent_category: Category | None = Field(None, repr=False, exclude=True)
+    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
     @classmethod
-    def from_dict(cls, data: dict, session: SDPSession, parent_category: Category):
-        if not data:
-            raise ValueError("Input Dictionary to MenuItem must not be blank!")
-
-        data_copy = data.copy()
+    def from_dict(cls, data: dict, session: Any, parent_category: Category) -> Document:
+        require_not_empty_dict(data, cls)
+        data_copy = dict(data)
 
         size_unit = data_copy.pop('SizeUnit')
-        size = data_copy.pop('Size') * UNITS.get(size_unit, 1)
+        data_copy['size'] = data_copy.pop('Size') * UNITS.get(size_unit, 1)
 
-        return cls(
-            document_school_id = data_copy.pop('DocumentSchoolLinkId'),
-            download_document_id = data_copy.pop('DownloadDocumentId'),
-            name = data_copy.pop('Name'),
-            is_read = data_copy.pop('IsRead'),
-            size = size,
-            week = Week.from_doc_dict(data_copy.pop('TermWeek')),
-            subject = Subject.from_document_dict(data_copy.pop('SubSubject').pop('Subject')),
-            extra_info = data_copy,
-            parent_category = parent_category,
-            sdp_session = session
-        )
+        week_raw = data_copy.pop("TermWeek", None)
+        if week_raw is not None:
+            data_copy["week"] = Week.from_doc_dict(week_raw)
+
+
+        data_copy['subject'] = Subject.from_document_dict(data_copy.pop('SubSubject').pop('Subject'))
+        known = {"DocumentSchoolLinkId", "DownloadDocumentId", "Name", "IsRead",
+                 "Size", "SizeUnit", "TermWeek", "size", "week"}
+        data_copy["extra_info"] = {key: data_copy.pop(key) for key in data_copy if key not in known}
+
+        data_copy["parent_category"] = parent_category
+        data_copy["sdp_session"] = session
+        return cls.model_validate(data_copy)
 
     @property
     def download_url(self) -> str:
-        return f"https://sdpres.sabis.net/api/download/read/{self.download_document_id}?" \
-                f"documentSchoolDestinationId={self.document_school_id}&schoolId={self.sdp_session.sdp_data.school.id}&userAccountId={self.sdp_session.sdp_data.identifier.account_id}"
+        DOWNLOAD_URL = "https://sdpres.sabis.net/api/download/read/{}?documentSchoolDestinationId={}&schoolId={}&userAccountId={}"
 
-    def download_document(self, path: str|Path):
+        return DOWNLOAD_URL.format(
+            self.download_document_id, self.document_school_id,
+            self.sdp_session.sdp_data.school.id, self.sdp_session.sdp_data.identifier.account_id
+        )
+
+    def download_document(self, path: str | Path):
         if isinstance(path, str):
             checked_path = Path(path)
         elif isinstance(path, Path):

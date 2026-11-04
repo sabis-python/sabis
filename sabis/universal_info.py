@@ -1,19 +1,12 @@
-"""Pydantic drop-in replacement for universal_info.py.
-
-Public surface is unchanged: WeekendData, WeekData, Week (registry) with the
-same field names, classmethods and call signatures. Differences are internal:
-pydantic validation, no manual dict copying, and two-way JSON
-(from_dict(to_dict(x)) == x) via to_dict()/model_dump_json().
-"""
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, ClassVar
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from .utils import wire
 
 _NULL_DATE = "0001-01-01T00:00:00"
-
 
 def _require_dict(data: Any, cls: type) -> None:
     if not data:
@@ -31,11 +24,9 @@ def _split_known(data: dict, known: set[str]) -> tuple[dict, dict]:
 class WeekendData(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
-    first_day: int = Field(validation_alias=AliasChoices("Day1"), serialization_alias="Day1")
-    second_day: int = Field(validation_alias=AliasChoices("Day2"), serialization_alias="Day2")
-    school_start_day: int = Field(
-        validation_alias=AliasChoices("StartDay"), serialization_alias="StartDay"
-    )
+    first_day: int = wire("Day1")
+    second_day: int = wire("Day2")
+    school_start_day: int = wire("StartDay")
 
     @classmethod
     def from_dict(cls, data: dict) -> WeekendData:
@@ -45,30 +36,19 @@ class WeekendData(BaseModel):
     def is_weekend(self, dt: datetime) -> bool:
         return dt.isoweekday() in (self.first_day, self.second_day)
 
-    def to_dict(self) -> dict[str, Any]:
-        return self.model_dump(by_alias=True, mode="json")
-
 
 class WeekData(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
 
-    term_number: int = Field(validation_alias=AliasChoices("Term"), serialization_alias="Term")
+    term_number: int = wire("Term")
     week_number: int = Field(
-        validation_alias=AliasChoices("TermWeek", "WeekNumber"),
-        serialization_alias="TermWeek",
+        validation_alias = AliasChoices("TermWeek", "WeekNumber"),
+        serialization_alias = "TermWeek",
     )
-    start: datetime | None = Field(
-        None, validation_alias=AliasChoices("From"), serialization_alias="From"
-    )
-    end: datetime | None = Field(
-        None, validation_alias=AliasChoices("To"), serialization_alias="To"
-    )
-    academic_year: str | None = Field(
-        None, validation_alias=AliasChoices("AcademicYear"), serialization_alias="AcademicYear"
-    )
-    weekend: WeekendData | None = Field(
-        None, validation_alias=AliasChoices("Weekend"), serialization_alias="Weekend"
-    )
+    start: datetime | None = wire("From", None)
+    end: datetime | None = wire("To", None)
+    academic_year: str | None = wire("AcademicYear", None)
+    weekend: WeekendData | None = wire("Weekend", None)
     extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
     @field_validator("start", "end", mode="before")
@@ -111,11 +91,6 @@ class WeekData(BaseModel):
             and getattr(self, field_name) is None
         ]
 
-    def to_dict(self) -> dict[str, Any]:
-        data = self.model_dump(by_alias=True, mode="json")
-        data.update(self.extra_info)
-        return data
-
 
 class Week:
     """Identity registry for WeekData, keyed by (term, week) as before."""
@@ -153,13 +128,9 @@ class Week:
 class SubjectData(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
 
-    name: str = Field(validation_alias=AliasChoices("Name"), serialization_alias="Name")
-    code: str = Field(validation_alias=AliasChoices("Code"), serialization_alias="Code")
-    id: int | None = Field(
-        None,
-        validation_alias=AliasChoices("CoreSubjectId"),
-        serialization_alias="CoreSubjectId",
-    )
+    name: str = wire("Name")
+    code: str = wire("Code")
+    id: int | None = wire("CoreSubjectId", None)
 
     @classmethod
     def from_document_dict(cls, data: dict) -> SubjectData:
@@ -174,9 +145,6 @@ class SubjectData(BaseModel):
             for field_name in type(other).model_fields
             if getattr(other, field_name) is not None and getattr(self, field_name) is None
         ]
-
-    def to_dict(self) -> dict[str, Any]:
-        return self.model_dump(by_alias=True, mode="json")
 
 
 class Subject:
