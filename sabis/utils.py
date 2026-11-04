@@ -1,4 +1,13 @@
+from typing import Any
+
 import requests
+from pydantic_core import PydanticUndefined
+
+
+def wire(name: str, default: Any = PydanticUndefined) -> Any:
+    """Field whose validation and serialization key are the same wire key."""
+    return Field(default, validation_alias=name, serialization_alias=name)
+
 
 def get_cookies(response: requests.Response) -> dict:
     """Given a response, return all cookies as a dict."""

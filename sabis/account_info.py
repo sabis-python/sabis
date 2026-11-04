@@ -1,67 +1,80 @@
-from dataclasses import dataclass, field
+from __future__ import annotations
+
 from datetime import datetime
 from enum import Enum
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict, Field
 
-@dataclass(frozen = True, kw_only = True)
-class Name:
-    title: str|None = None
+_CONFIG = ConfigDict(extra="ignore", frozen=True, coerce_numbers_to_str=True)
 
+
+class Name(BaseModel):
+    model_config = _CONFIG
+
+    title: str | None = None
     full: str
     first: str
     middle: str
     last: str
 
 
-@dataclass(frozen = True)
-class Grade:
+class Grade(BaseModel):
+    model_config = _CONFIG
+
     number: str
     level: str
     section: str
+
 
 class Gender(Enum):
     FEMALE = 1
     MALE = 2
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return self.name
 
-@dataclass(frozen = True, kw_only = True)
-class School:
+
+class School(BaseModel):
+    model_config = _CONFIG
+
     id: str
     code: str
-
-    long_name: str|None = None
-    short_name: str|None = None
-
-    extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
+    long_name: str = ""
+    short_name: str = ""
+    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
     @classmethod
-    def from_dict(cls, data: dict):
+    def from_dict(cls, data: dict) -> School:
         if not data:
-            raise ValueError("Input Dictionary to School must not be blank!")
+            raise ValueError(f"Input Dictionary to {cls.__name__} must not be blank!")
 
-        data_copy = data.copy()
-
+        data_copy = dict(data)
         return cls(
-            id=data_copy.pop("SchoolId", None),
-            code=data_copy.pop("SchoolCode", None),
-            long_name=data_copy.pop("SchoolLongName", ""),
-            short_name=data_copy.pop("SchoolShortName", ""),
-            extra_info=data_copy
+            id=data_copy.pop('SchoolId', None),
+            code=data_copy.pop('SchoolCode', None),
+            long_name=data_copy.pop('SchoolLongName', ""),
+            short_name=data_copy.pop('SchoolShortName', ""),
+            extra_info=data_copy,
         )
 
-@dataclass(frozen=True)
-class Identifiers:
+
+class Identifiers(BaseModel):
     """These are technical identifiers that most people won't care about."""
+
+    model_config = _CONFIG
+
     unique_id: str
     account_id: str
     mapped_account_id: str
     school_user_id: str
 
-@dataclass(frozen = True, kw_only = True)
-class SDPData:
+
+class SDPLaterData(BaseModel):
+    """The /api/account payload, parsed the same way as the original dataclass."""
+
+    model_config = _CONFIG
+
     username: str
 
     name: Name
@@ -74,75 +87,26 @@ class SDPData:
 
     student_number: str
     parent_number: str
-    email: str|None
+    email: str | None
 
-    extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
-
-@dataclass(frozen = True)
-class SDPInitialData(SDPData):
-    expiry_date: datetime
-    not_valid_before: datetime
-
-    @classmethod
-    def from_dict(cls, data: dict):
-        if not data:
-            raise ValueError("Input Dictionary to School must not be blank!")
-
-        data_copy: dict = data.copy()
-
-        return cls(
-            expiry_date = datetime.fromtimestamp(data_copy.pop('exp')),
-            not_valid_before = datetime.fromtimestamp(data_copy.pop('nbf')),
-            username = data_copy.pop('name'),
-            name = Name(
-                title = '',
-                full = data_copy.pop('fn'),
-                first = data_copy.pop('fin'),
-                middle = data_copy.pop('mn'),
-                last = data_copy.pop('ln')
-            ),
-            grade = Grade(
-                number = data_copy.pop('sg'),
-                level = data_copy.pop('sl'),
-                section = data_copy.pop('ss')
-            ),
-            gender = Gender(data_copy.pop('UserGender')),
-            school = School(
-                id = data_copy.pop('scid'),
-                code = data_copy.pop('sc'),
-            ),
-            identifier = Identifiers(
-                unique_id = data_copy.pop('sub'),
-                account_id = data_copy.pop('aid'),
-                mapped_account_id = data_copy.pop('maid'),
-                school_user_id = data_copy.pop('scuid')
-            ),
-            academic_year = data_copy.pop('ay'),
-            student_number = str(data_copy.pop('sn')),
-            parent_number = data_copy.pop('pn'),
-            email = data_copy.pop('em'),
-            extra_info = data_copy
-        )
-
-@dataclass(frozen = True)
-class SDPLaterData(SDPData):
     parent_name: str
     user_creator: str
-
     creation_time: datetime
     modification_time: datetime
 
-    @classmethod
-    def from_dict(cls, data: dict):
-        if not data:
-            raise ValueError("Input Dictionary to School must not be blank!")
+    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
-        data_copy: dict = data.copy()
+    @classmethod
+    def from_dict(cls, data: dict) -> SDPLaterData:
+        if not data:
+            raise ValueError(f"Input Dictionary to {cls.__name__} must not be blank!")
+
+        data_copy = dict(data)
         try:
             return cls(
                 username = data_copy.pop('UserName'),
                 name = Name(
-                    title = data_copy.pop('Title'),
+                    title = data_copy.pop('Title', None),
                     full = data_copy.pop('FullName'),
                     first = data_copy.pop('FirstName'),
                     middle = data_copy.pop('MiddleName'),
@@ -167,25 +131,13 @@ class SDPLaterData(SDPData):
                 parent_name = data_copy.pop('ParentName'),
                 email = data_copy.pop('SabisEmail'),
                 user_creator = data_copy.pop('CreatedUser'),
-                creation_time = datetime.fromisoformat(data_copy.pop('DateCreated')),
-                modification_time = datetime.fromisoformat(data_copy.pop('DateModified')),
-                extra_info = data_copy
+                creation_time = data_copy.pop('DateCreated'),
+                modification_time = data_copy.pop('DateModified'),
+                extra_info = data_copy,
             )
         except KeyError as e:
-            raise KeyError(f'{e.args} = data_copy: {data_copy}')
-    def to_dict(self):
-        data = {
-            'UserName': self.username,
-            'Title': self.name.title, 'FullName': self.name.full, 'FirstName': self.name.first, 'MiddleName': self.name.middle, 'FamilyName': self.name.last,
-            'StudentGrade': self.grade.number, 'StudentLevel': self.grade.level, 'StudentSection': self.grade.section,
-            'UserGender': self.gender, 'School': self.school,
-            'UniqueId': self.identifier.unique_id, 'AccountId': self.identifier.account_id, 'MappedAccountId': self.identifier.mapped_account_id,
-            'SchoolUserId': self.identifier.school_user_id,
-            'AcademicYear': self.academic_year, 'StudentNumber': self.student_number, 'SabisEmail': self.email, 'CreatedUser': self.user_creator,
-            'ParentNumber': self.parent_number, 'ParentName': self.parent_name,
-            'DateCreated': self.creation_time.isoformat('T', 'seconds'),
-            'DateModified': self.modification_time.isoformat('T', 'seconds')
-        }
+            raise KeyError(f'{e.args} = remaining: {data_copy}') from None
 
-        data.update(self.extra_info)
-        return data
+    def to_dict(self) -> dict[str, Any]:
+        """Plain json-mode dump for debugging (field names, not wire keys)."""
+        return self.model_dump(mode="json")
