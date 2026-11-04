@@ -10,6 +10,12 @@ from .orm import QuerySet
 from .universal_info import SubjectData, Subject, WeekData, Week
 from .utils import wire, require_not_empty_dict
 
+UNITS = {
+    "K": 1024,
+    "M": 1024 * 1024,
+    "G": 1024 * 1024 * 1024,
+}
+
 class Menu(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
@@ -57,7 +63,7 @@ class Category(BaseModel):
         require_not_empty_dict(data, cls)
         return cls(**data, sdp_session=session, parent_menu=parent_menu)
 
-    def get_documents(self) -> QuerySet:
+    def get_documents(self) -> QuerySet[Document]:
         DOC_URL = "https://sdpres.sabis.net/api/download/getdownloads/-1/{}?term=-1&categoryId={}&accountId={}&menuId={}"
         DOC_URL = DOC_URL.format(self.id, self.id, self.sdp_session.sdp_data.identifier.account_id, self.parent_menu.id)
 
@@ -70,17 +76,6 @@ class Category(BaseModel):
         return QuerySet(documents)
 
 #=================================================== Document Clas =========================++++++#
-UNITS = {
-    "K": 1024,
-    "M": 1024 * 1024,
-    "G": 1024 * 1024 * 1024,
-}
-
-def _unwrap_sub_subject(sub_subject: Any) -> Any:
-    """The API nests the subject one level down: SubSubject.Subject."""
-    if isinstance(sub_subject, dict):
-        return Subject.from_document_dict(sub_subject["Subject"])
-    return sub_subject
 
 class Document(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
@@ -92,14 +87,15 @@ class Document(BaseModel):
     raw_size: int = wire("Size")
     size_unit: str = wire("SizeUnit")
     week: Annotated[WeekData, BeforeValidator(Week.from_doc_dict)] = wire("TermWeek")
-    subject: Annotated[SubjectData | None, BeforeValidator(_unwrap_sub_subject)] = wire("SubSubject", None)
+    subject: Annotated[SubjectData | None, BeforeValidator(Subject.from_document_dict)] = wire("SubSubject", None)
     sdp_session: Any = Field(repr=False, exclude=True)
     parent_category: Category | None = Field(None, repr=False, exclude=True)
 
     @computed_field
     def size(self) -> int:
         """Size in bytes, computed from the raw Size * SizeUnit the API delivers."""
-        return self.raw_size * UNITS.get(self.size_unit, 1)
+        prefix = self.size_unit[:-1]
+        return self.raw_size * UNITS.get(prefix, 1)
 
     @classmethod
     def from_dict(cls, data: dict, session: Any, parent_category: Category) -> Document:

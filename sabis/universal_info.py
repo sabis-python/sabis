@@ -105,6 +105,12 @@ class Week:
     def clear_cache(cls) -> None:
         cls._all_weeks.clear()
 
+class SubSubject(BaseModel):
+    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
+
+    name: str|None = wire("Name")
+    id: int|None = wire("SubSubjectId")
+
 
 class SubjectData(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
@@ -113,10 +119,21 @@ class SubjectData(BaseModel):
     code: str = wire("Code")
     id: int | None = wire("CoreSubjectId", None)
 
+    sub_subject: SubSubject | None = None
+
     @classmethod
     def from_document_dict(cls, data: dict) -> SubjectData:
         require_not_empty_dict(data, cls)
-        return cls.model_validate(data)
+        sub_subject_id, sub_subject_name = data.get('SubSubjectId', None), data.get('Name', None)
+        if sub_subject_id in [None, 0, ] or sub_subject_name in [None, '']:
+            sub_subject = None
+        else:
+            sub_subject = SubSubject(id = sub_subject_id, name = sub_subject_name)
+
+        subject = data.get("Subject")
+        name, code, id = subject.get("Name"), subject.get("Code"), subject.get("CoreSubjectId", None)
+
+        return cls(name = name, code = code, id = id, sub_subject = sub_subject)
 
     def has_new_fields(self, other: SubjectData) -> list[str]:
         assert self.code == other.code
@@ -135,7 +152,8 @@ class Subject:
 
     @classmethod
     def _copy_good_data(cls, new_subject_data: SubjectData) -> SubjectData:
-        identifier = new_subject_data.code
+        sub_subject_id = new_subject_data.sub_subject.id if new_subject_data.sub_subject else None
+        identifier = (new_subject_data.code, sub_subject_id)
 
         if identifier not in cls._all_subjects:
             cls._all_subjects[identifier] = new_subject_data
