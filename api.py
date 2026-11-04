@@ -7,4 +7,6 @@ sdp = SDPSession().login(
     username = config['USERNAME'],
     password = config['PASSWORD']
 )
+
+sdp.save_cookies('./save.tx')
 #.resume('./save.txt')
