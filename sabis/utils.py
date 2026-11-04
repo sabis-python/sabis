@@ -1,7 +1,9 @@
 from typing import Any
 
 import requests
+from requests.cookies import RequestsCookieJar
 from pydantic_core import PydanticUndefined
+from pydantic import Field
 
 
 def wire(name: str, default: Any = PydanticUndefined) -> Any:
@@ -9,7 +11,7 @@ def wire(name: str, default: Any = PydanticUndefined) -> Any:
     return Field(default, validation_alias=name, serialization_alias=name)
 
 
-def get_cookies(response: requests.Response) -> dict:
+def get_cookies(response: requests.Response) -> RequestsCookieJar:
     """Given a response, return all cookies as a dict."""
     cookies = response.cookies
     for r in response.history:
