@@ -7,7 +7,7 @@ import requests, shutil
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
 
 from .orm import QuerySet
-from .universal_info import SubjectData, Subject, WeekData, Week
+from .universal_info import Subject, Week
 from .utils import wire, require_not_empty_dict
 
 UNITS = {
@@ -86,8 +86,8 @@ class Document(BaseModel):
     is_read: bool = wire("IsRead")
     raw_size: int = wire("Size")
     size_unit: str = wire("SizeUnit")
-    week: Annotated[WeekData, BeforeValidator(Week.from_doc_dict)] = wire("TermWeek")
-    subject: Annotated[SubjectData | None, BeforeValidator(Subject.from_document_dict)] = wire("SubSubject", None)
+    week: Annotated[Week, BeforeValidator(Week.from_doc_dict)] = wire("TermWeek")
+    subject: Annotated[Subject | None, BeforeValidator(Subject.from_document_dict)] = wire("SubSubject", None)
     sdp_session: Any = Field(repr=False, exclude=True)
     parent_category: Category | None = Field(None, repr=False, exclude=True)
 

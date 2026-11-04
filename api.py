@@ -9,4 +9,7 @@ config = dotenv_values(".env")
 # )
 # sdp.save_cookies('./save.txt')
 sdp = SDPSession.resume('./save.txt')
-print(sdp.get_menu_items().get(name__contains = "Exam Prep").get_categories().get(name__contains = "Exam Doc").get_documents().last().size)
+
+sdp.get_current_week()
+
+print(sdp.get_menu_items().get(name__contains = "Exam Prep").get_categories().get(name__contains = "Exam Doc").get_documents().last().week)
