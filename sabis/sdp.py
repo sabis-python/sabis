@@ -1,3 +1,4 @@
+from datetime import datetime
 import functools, requests
 from pathlib import Path
 from http.cookiejar import LWPCookieJar
@@ -8,7 +9,7 @@ from .exceptions import NotLoggedIn
 from .login import login
 from .orm import QuerySet
 from .utils import get_cookies
-
+from .universal_info import Week
 
 def require_auth(func=None, *, require_data: bool = False):
     # If used with parentheses, func will be None, so we return a partial with the argument pre-filled
@@ -83,11 +84,7 @@ class SDPSession:
         MENU_URL = "https://sdpres.sabis.net/api/module/menuItems?accountId={}&selectedAccountId={}&savedAccountId=true"
         MENU_URL = MENU_URL.format(self.sdp_data.identifier.account_id, self.sdp_data.identifier.account_id)
 
-        menu_items = requests.get(
-            MENU_URL,
-            cookies = self.cookies_jar,
-            headers = {'scid': self.sdp_data.school.id}
-        ).json()
+        menu_items = self._get_request_with_scid(MENU_URL)
 
         self.menus = []
         for menu_item in menu_items:
@@ -126,3 +123,11 @@ class SDPSession:
 
         new_obj.sdp_data = new_obj.get_user_info()
         return new_obj
+
+    @require_auth(require_data=True)
+    def get_current_week(self):
+        current_time = datetime.now().isoformat('T', 'milliseconds')
+        TERMS_URL = f"https://sdpres.sabis.net/api/school/terms?day={current_time}&includeCurrentWeek=true"
+
+        response = self._get_request_with_scid(TERMS_URL)
+        return Week.from_allweeks_dict(response.get('CurrentWeek'))

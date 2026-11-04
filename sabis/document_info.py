@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import requests, shutil
 from .orm import QuerySet
+from .universal_info import WeekData, Week, Subject, SubjectData
 
 UNITS = {
     "K": 1024,
@@ -14,33 +14,6 @@ UNITS = {
     "G": 1024 * 1024 * 1024,
 }
 
-@dataclass
-class Week:
-    term_number: int
-    week_number: int
-
-    start: datetime|None = None
-    end: datetime|None = None
-
-    extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
-
-    @classmethod
-    def from_dict(cls, data: dict):
-        if not data:
-            raise ValueError("Input Dictionary to Week must not be blank!")
-
-        data_copy: dict = data.copy()
-
-        return cls(
-            start = datetime.fromisoformat(data_copy.pop('From')),
-            end = datetime.fromisoformat(data_copy.pop('To')),
-            term_number = data_copy.pop("Term"),
-            week_number = data_copy.pop("TermWeek"),
-            extra_info = data_copy
-        )
-
-    def __repr__(self):
-        return f"Term {self.term_number} Week {self.week_number}"
 
 @dataclass
 class Menu:
@@ -127,6 +100,8 @@ class Document:
     is_read: bool
     size: int # bytes
 
+    week: WeekData
+    subject: SubjectData
     sdp_session: SDPSession = field(repr = False)
     parent_category: Category|None = None
     extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
@@ -147,6 +122,8 @@ class Document:
             name = data_copy.pop('Name'),
             is_read = data_copy.pop('IsRead'),
             size = size,
+            week = Week.from_doc_dict(data_copy.pop('TermWeek')),
+            subject = Subject.from_document_dict(data_copy.pop('SubSubject').pop('Subject')),
             extra_info = data_copy,
             parent_category = parent_category,
             sdp_session = session

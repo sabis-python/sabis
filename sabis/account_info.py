@@ -184,7 +184,7 @@ class SDPLaterData(SDPData):
             'AcademicYear': self.academic_year, 'StudentNumber': self.student_number, 'SabisEmail': self.email, 'CreatedUser': self.user_creator,
             'ParentNumber': self.parent_number, 'ParentName': self.parent_name,
             'DateCreated': self.creation_time.isoformat('T', 'seconds'),
-            'DateModified': self.creation_time.isoformat('T', 'seconds')
+            'DateModified': self.modification_time.isoformat('T', 'seconds')
         }
 
         data.update(self.extra_info)
