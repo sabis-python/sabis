@@ -1,29 +1,17 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Annotated
 
 import requests, shutil
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
 
 from .orm import QuerySet
-from .universal_info import Subject, SubjectData, WeekData, Week
-from .utils import wire
-
-UNITS = {
-    "K": 1024,
-    "M": 1024 * 1024,
-    "G": 1024 * 1024 * 1024,
-}
-
-
-def require_not_empty_dict(data: Any, cls: type) -> None:
-    if not data:
-        raise ValueError(f"Input Dictionary to {cls.__name__} must not be blank!")
-
+from .universal_info import SubjectData, Subject, WeekData, Week
+from .utils import wire, require_not_empty_dict
 
 class Menu(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
+    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
     id: int = wire("MenuItemId")
     name: str = wire("MenuItemDescription")
@@ -31,8 +19,6 @@ class Menu(BaseModel):
     is_active: bool = wire("IsActive")
     # SDPSession; typed Any to avoid a circular import (same as the original file)
     sdp_session: Any = Field(repr=False, exclude=True)
-    extra_item_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
-    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
     @classmethod
     def from_dict(cls, data: dict, session: Any) -> Menu:
@@ -41,14 +27,10 @@ class Menu(BaseModel):
         inner = dict(data_copy.pop("Item") or {})
 
         return cls(
-            id = inner.pop('MenuItemId'),
-            name = inner.pop('MenuItemDescription'),
-            url = inner.pop('ComponentURL'),
-
-            is_active = data_copy.pop('IsActive'),
-            extra_item_info = inner,
-            extra_info = data_copy,
-            sdp_session = session,
+            **inner,  # wire keys + inner unknowns kept as extras
+            is_active=data_copy.pop("IsActive"),
+            sdp_session=session,
+            **data_copy,  # top-level unknowns kept as extras
         )
 
     def get_categories(self) -> QuerySet[Category]:
@@ -63,27 +45,17 @@ class Menu(BaseModel):
 
 
 class Category(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
+    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
     id: int = wire("CategoryId")
     name: str = wire("CategoryDescription")
     sdp_session: Any = Field(repr=False, exclude=True)
     parent_menu: Menu = Field(repr=False, exclude=True)
-    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
     @classmethod
     def from_dict(cls, data: dict, session: Any, parent_menu: Menu) -> Category:
         require_not_empty_dict(data, cls)
-        data_copy = dict(data)
-        {key: data_copy.pop(key) for key in list(data_copy) if key not in ("CategoryId", "CategoryDescription")}
-
-        return cls(
-            id = data_copy.pop('CategoryId'),
-            name = data_copy.pop('CategoryDescription'),
-            extra_info = data_copy,
-            parent_menu = parent_menu,
-            sdp_session = session,
-        )
+        return cls(**data, sdp_session=session, parent_menu=parent_menu)
 
     def get_documents(self) -> QuerySet:
         DOC_URL = "https://sdpres.sabis.net/api/download/getdownloads/-1/{}?term=-1&categoryId={}&accountId={}&menuId={}"
@@ -97,43 +69,43 @@ class Category(BaseModel):
 
         return QuerySet(documents)
 
+#=================================================== Document Clas =========================++++++#
+UNITS = {
+    "K": 1024,
+    "M": 1024 * 1024,
+    "G": 1024 * 1024 * 1024,
+}
+
+def _unwrap_sub_subject(sub_subject: Any) -> Any:
+    """The API nests the subject one level down: SubSubject.Subject."""
+    if isinstance(sub_subject, dict):
+        return Subject.from_document_dict(sub_subject["Subject"])
+    return sub_subject
 
 class Document(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
+    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
     document_school_id: int = wire("DocumentSchoolLinkId")
     download_document_id: int = wire("DownloadDocumentId")
     name: str = wire("Name")
     is_read: bool = wire("IsRead")
-    size: int  # bytes (computed from Size * SizeUnit)
-    week: WeekData = Field(repr=False, exclude=True)
-    subject: SubjectData = Field(repr = False, exclude = True)
+    raw_size: int = wire("Size")
+    size_unit: str = wire("SizeUnit")
+    week: Annotated[WeekData, BeforeValidator(Week.from_doc_dict)] = wire("TermWeek")
+    subject: Annotated[SubjectData | None, BeforeValidator(_unwrap_sub_subject)] = wire("SubSubject", None)
     sdp_session: Any = Field(repr=False, exclude=True)
     parent_category: Category | None = Field(None, repr=False, exclude=True)
-    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
+
+    @computed_field
+    def size(self) -> int:
+        """Size in bytes, computed from the raw Size * SizeUnit the API delivers."""
+        return self.raw_size * UNITS.get(self.size_unit, 1)
 
     @classmethod
     def from_dict(cls, data: dict, session: Any, parent_category: Category) -> Document:
         require_not_empty_dict(data, cls)
         data_copy = dict(data)
-
-        size_unit = data_copy.pop('SizeUnit')
-        data_copy['size'] = data_copy.pop('Size') * UNITS.get(size_unit, 1)
-
-        week_raw = data_copy.pop("TermWeek", None)
-        if week_raw is not None:
-            data_copy["week"] = Week.from_doc_dict(week_raw)
-
-        data_copy['subject'] = Subject.from_document_dict(data_copy.pop('SubSubject').pop('Subject'))
-
-
-        known = {"DocumentSchoolLinkId", "DownloadDocumentId", "Name", "IsRead",
-                 "Size", "SizeUnit", "TermWeek", "size", "week", "subject"}
-        data_copy["extra_info"] = {key: data_copy.pop(key) for key in list(data_copy) if key not in known}
-
-        data_copy["parent_category"] = parent_category
-        data_copy["sdp_session"] = session
-        return cls.model_validate(data_copy)
+        return cls(**data_copy, sdp_session=session, parent_category=parent_category)
 
     @property
     def download_url(self) -> str:

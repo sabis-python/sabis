@@ -4,25 +4,13 @@ from datetime import datetime
 from typing import Any, ClassVar
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
-from .utils import wire
+from .utils import require_not_empty_dict, wire
 
 _NULL_DATE = "0001-01-01T00:00:00"
 
-def _require_dict(data: Any, cls: type) -> None:
-    if not data:
-        raise ValueError(f"Input Dictionary to {cls.__name__} must not be blank!")
-
-
-def _split_known(data: dict, known: set[str]) -> tuple[dict, dict]:
-    """Return (known keys, leftover keys) without mutating the input."""
-    return (
-        {k: v for k, v in data.items() if k in known},
-        {k: v for k, v in data.items() if k not in known},
-    )
-
 
 class WeekendData(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     first_day: int = wire("Day1")
     second_day: int = wire("Day2")
@@ -30,7 +18,7 @@ class WeekendData(BaseModel):
 
     @classmethod
     def from_dict(cls, data: dict) -> WeekendData:
-        _require_dict(data, cls)
+        require_not_empty_dict(data, cls)
         return cls.model_validate(data)
 
     def is_weekend(self, dt: datetime) -> bool:
@@ -38,7 +26,7 @@ class WeekendData(BaseModel):
 
 
 class WeekData(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
+    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
     term_number: int = wire("Term")
     week_number: int = Field(
@@ -49,7 +37,6 @@ class WeekData(BaseModel):
     end: datetime | None = wire("To", None)
     academic_year: str | None = wire("AcademicYear", None)
     weekend: WeekendData | None = wire("Weekend", None)
-    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
 
     @field_validator("start", "end", mode="before")
     @classmethod
@@ -60,17 +47,13 @@ class WeekData(BaseModel):
 
     @classmethod
     def from_allweeks_dict(cls, data: dict) -> WeekData:
-        _require_dict(data, cls)
-        payload, extra = _split_known(
-            data, {"From", "To", "Weekend", "AcademicYear", "Term", "TermWeek"}
-        )
-        return cls.model_validate({**payload, "extra_info": extra})
+        require_not_empty_dict(data, cls)
+        return cls.model_validate(data)
 
     @classmethod
     def from_doc_dict(cls, data: dict) -> WeekData:
-        _require_dict(data, cls)
-        payload, extra = _split_known(data, {"Term", "WeekNumber"})
-        return cls.model_validate({**payload, "extra_info": extra})
+        require_not_empty_dict(data, cls)
+        return cls.model_validate(data)
 
     def is_weekend(self, dt: datetime) -> bool | None:
         if self.weekend is not None:
@@ -86,9 +69,7 @@ class WeekData(BaseModel):
         return [
             field_name
             for field_name in type(other).model_fields
-            if field_name != "extra_info"
-            and getattr(other, field_name) is not None
-            and getattr(self, field_name) is None
+            if getattr(other, field_name) is not None and getattr(self, field_name) is None
         ]
 
 
@@ -126,7 +107,7 @@ class Week:
 
 
 class SubjectData(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, extra="ignore", validate_assignment=True)
+    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
     name: str = wire("Name")
     code: str = wire("Code")
@@ -134,7 +115,7 @@ class SubjectData(BaseModel):
 
     @classmethod
     def from_document_dict(cls, data: dict) -> SubjectData:
-        _require_dict(data, cls)
+        require_not_empty_dict(data, cls)
         return cls.model_validate(data)
 
     def has_new_fields(self, other: SubjectData) -> list[str]:

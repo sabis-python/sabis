@@ -4,9 +4,16 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
-_CONFIG = ConfigDict(extra="ignore", frozen=True, coerce_numbers_to_str=True)
+from .utils import require_not_empty_dict, wire
+
+_CONFIG = ConfigDict(
+    extra="allow",
+    frozen=True,
+    populate_by_name=True,
+    coerce_numbers_to_str=True,  # tolerate numeric StudentNumber etc.
+)
 
 
 class Name(BaseModel):
@@ -38,25 +45,15 @@ class Gender(Enum):
 class School(BaseModel):
     model_config = _CONFIG
 
-    id: str
-    code: str
-    long_name: str = ""
-    short_name: str = ""
-    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
+    id: str = wire("SchoolId")
+    code: str = wire("SchoolCode")
+    long_name: str = wire("SchoolLongName", "")
+    short_name: str = wire("SchoolShortName", "")
 
     @classmethod
     def from_dict(cls, data: dict) -> School:
-        if not data:
-            raise ValueError(f"Input Dictionary to {cls.__name__} must not be blank!")
-
-        data_copy = dict(data)
-        return cls(
-            id=data_copy.pop('SchoolId', None),
-            code=data_copy.pop('SchoolCode', None),
-            long_name=data_copy.pop('SchoolLongName', ""),
-            short_name=data_copy.pop('SchoolShortName', ""),
-            extra_info=data_copy,
-        )
+        require_not_empty_dict(data, cls)
+        return cls.model_validate(data)
 
 
 class Identifiers(BaseModel):
@@ -94,12 +91,9 @@ class SDPLaterData(BaseModel):
     creation_time: datetime
     modification_time: datetime
 
-    extra_info: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
-
     @classmethod
     def from_dict(cls, data: dict) -> SDPLaterData:
-        if not data:
-            raise ValueError(f"Input Dictionary to {cls.__name__} must not be blank!")
+        require_not_empty_dict(data, cls)
 
         data_copy = dict(data)
         try:
@@ -133,7 +127,7 @@ class SDPLaterData(BaseModel):
                 user_creator = data_copy.pop('CreatedUser'),
                 creation_time = data_copy.pop('DateCreated'),
                 modification_time = data_copy.pop('DateModified'),
-                extra_info = data_copy,
+                **data_copy
             )
         except KeyError as e:
             raise KeyError(f'{e.args} = remaining: {data_copy}') from None
