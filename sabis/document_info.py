@@ -75,7 +75,7 @@ class Category(BaseModel):
     def from_dict(cls, data: dict, session: Any, parent_menu: Menu) -> Category:
         require_not_empty_dict(data, cls)
         data_copy = dict(data)
-        extras = {key: data_copy.pop(key) for key in data_copy if key not in ("CategoryId", "CategoryDescription")}
+        {key: data_copy.pop(key) for key in list(data_copy) if key not in ("CategoryId", "CategoryDescription")}
 
         return cls(
             id = data_copy.pop('CategoryId'),
@@ -83,7 +83,6 @@ class Category(BaseModel):
             extra_info = data_copy,
             parent_menu = parent_menu,
             sdp_session = session,
-            extra_info = extras
         )
 
     def get_documents(self) -> QuerySet:
@@ -125,11 +124,12 @@ class Document(BaseModel):
         if week_raw is not None:
             data_copy["week"] = Week.from_doc_dict(week_raw)
 
-
         data_copy['subject'] = Subject.from_document_dict(data_copy.pop('SubSubject').pop('Subject'))
+
+
         known = {"DocumentSchoolLinkId", "DownloadDocumentId", "Name", "IsRead",
-                 "Size", "SizeUnit", "TermWeek", "size", "week"}
-        data_copy["extra_info"] = {key: data_copy.pop(key) for key in data_copy if key not in known}
+                 "Size", "SizeUnit", "TermWeek", "size", "week", "subject"}
+        data_copy["extra_info"] = {key: data_copy.pop(key) for key in list(data_copy) if key not in known}
 
         data_copy["parent_category"] = parent_category
         data_copy["sdp_session"] = session
