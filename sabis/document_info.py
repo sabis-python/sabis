@@ -104,8 +104,7 @@ class Document(BaseModel):
     @classmethod
     def from_dict(cls, data: dict, session: Any, parent_category: Category) -> Document:
         require_not_empty_dict(data, cls)
-        data_copy = dict(data)
-        return cls(**data_copy, sdp_session=session, parent_category=parent_category)
+        return cls(**data, sdp_session=session, parent_category=parent_category)
 
     @property
     def download_url(self) -> str:

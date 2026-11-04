@@ -94,7 +94,6 @@ class SDPLaterData(BaseModel):
     @classmethod
     def from_dict(cls, data: dict) -> SDPLaterData:
         require_not_empty_dict(data, cls)
-
         data_copy = dict(data)
         try:
             return cls(
