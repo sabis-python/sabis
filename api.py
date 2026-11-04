@@ -12,4 +12,4 @@ sdp = SDPSession.resume('./save.txt')
 
 sdp.get_current_week()
 
-print(sdp.get_menu_items().get(name__contains = "Exam Prep").get_categories().get(name__contains = "Exam Doc").get_documents().last().week)
+print(sdp)

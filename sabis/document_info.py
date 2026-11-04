@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Annotated
 
@@ -88,6 +89,7 @@ class Document(BaseModel):
     size_unit: str = wire("SizeUnit")
     week: Annotated[Week, BeforeValidator(Week.from_doc_dict)] = wire("TermWeek")
     subject: Annotated[Subject | None, BeforeValidator(Subject.from_document_dict)] = wire("SubSubject", None)
+    upload_date: datetime|None = wire("UploadedDate", None)
     sdp_session: Any = Field(repr=False, exclude=True)
     parent_category: Category | None = Field(None, repr=False, exclude=True)
 
