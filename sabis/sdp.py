@@ -1,10 +1,10 @@
-import functools
-import requests
+import functools, requests
 
 from .account_info import SDPLaterData
 from .document_info import Menu
 from .exceptions import NotLoggedIn
 from .login import login
+from .orm import QuerySet
 from .utils import get_cookies
 
 
@@ -19,7 +19,7 @@ def require_auth(func=None, *, require_data: bool = False):
             raise NotLoggedIn("You must login before using this function!")
 
         if require_data and getattr(self, "sdp_data", None) is None:
-            raise Exception("SDP Later Data is not defined... Possibly, bugs will occur!")
+            raise AssertionError("SDP Later Data is not defined... Possibly, bugs will occur!")
 
         return func(self, *args, **kwargs)
     return wrapper
@@ -87,6 +87,7 @@ class SDPSession:
             headers = {'scid': self.sdp_data.school.id}
         ).json()
 
+        self.menus = []
         for menu_item in menu_items:
             if menu_item.get('SubItems', None) is not None:
                 subitems = self._handle_subitem(menu_item)
@@ -96,4 +97,4 @@ class SDPSession:
                     Menu.from_dict(data = menu_item, session = self)
                 )
 
-        return self.menus.copy()
+        return QuerySet(self.menus)

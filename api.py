@@ -7,4 +7,4 @@ sdp = SDPSession().login(
     password=config['PASSWORD']
 )
 
-print(sdp.get_menu_items()[0].get_categories())
+print(sdp.get_menu_items().first().get_categories().first())

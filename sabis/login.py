@@ -41,14 +41,14 @@ def login(username: str, password: str):
         )
         session.cookies.update(get_cookies(login_response))
         if (login_response.url == initial_response.url):
-            raise IncorrectAuthentication("Most likely your username and password are incorrect! Response: " + login_response.text)
+            raise IncorrectAuthentication("Most likely your username and password are incorrect! Truncated Response: " + login_response.text[:200])
         elif '/connect/authorize' in login_response.url:
             pass
         else:
             raise NotImplementedError("Do not know what do... Still need to check this case.")
 
         auth_fields = _extract_hidden_tokens(login_response.text)
-        authorization_response = login_response = session.post(
+        authorization_response = session.post(
             url = LOGIN_URL,
             data = auth_fields,
             cookies = session.cookies,
@@ -57,7 +57,7 @@ def login(username: str, password: str):
                 "Content-Type": "application/x-www-form-urlencoded"
             }
         )
-        session.cookies.update(get_cookies(login_response))
+        session.cookies.update(get_cookies(authorization_response))
 
         assert HOME_URL in authorization_response.url
         return session.cookies

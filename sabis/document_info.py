@@ -3,13 +3,15 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
+from .orm import QuerySet
+
 @dataclass
 class Week:
-    start: datetime
-    end: datetime
-
     term_number: int
     week_number: int
+
+    start: datetime|None = None
+    end: datetime|None = None
 
     extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
 
@@ -27,6 +29,9 @@ class Week:
             week_number = data_copy.pop("TermWeek"),
             extra_info = data_copy
         )
+
+    def __repr__(self):
+        return f"Term {self.term_number} Week {self.week_number}"
 
 @dataclass
 class Menu:
@@ -66,7 +71,7 @@ class Menu:
         for category in categories_json:
             categories.append(Category.from_dict(category, session = self.sdp_session, parent_menu = self))
 
-        return categories
+        return QuerySet(categories)
 
 
 @dataclass
@@ -92,3 +97,17 @@ class Category:
             parent_menu = parent_menu,
             sdp_session = session
         )
+
+
+@dataclass
+class Document:
+    document_school_id: int
+    download_document_id: int
+    name: str
+
+    is_read: bool
+    size: int # bytes
+
+    sdp_session: "SDPSession" = field(repr = False)
+    parent_category: Category|None = None
+    extra_info: dict[str, Any] = field(default_factory = dict, repr = False)
