@@ -1,4 +1,6 @@
 import functools, requests
+from pathlib import Path
+from http.cookiejar import LWPCookieJar
 
 from .account_info import SDPLaterData
 from .document_info import Menu
@@ -27,7 +29,6 @@ def require_auth(func=None, *, require_data: bool = False):
 class SDPSession:
     def __init__(self):
         self.is_logged_in = False
-        self.sdp_data: SDPLaterData|None = None
         self.menus: list[Menu] = []
 
     def login(self, username: str,  password: str):
@@ -45,6 +46,7 @@ class SDPSession:
             cookies = self.cookies_jar,
             allow_redirects = True
         )
+
         self.cookies_jar.update(get_cookies(response))
         self.is_logged_in = False
 
@@ -98,3 +100,29 @@ class SDPSession:
                 )
 
         return QuerySet(self.menus)
+
+    @require_auth
+    def save_cookies(self, path: str|Path):
+        resultant_path = Path(path).absolute()
+        storable_cookie_jar = LWPCookieJar()
+        for cookie in self.cookies_jar:
+            storable_cookie_jar.set_cookie(cookie)
+
+        storable_cookie_jar.save(str(resultant_path), ignore_discard=True, ignore_expires=True)
+
+    @classmethod
+    def resume(cls, path: str|Path):
+        resultant_path = Path(path).absolute()
+        cookiejar = LWPCookieJar()
+        cookiejar.load(str(resultant_path), ignore_discard=True, ignore_expires=True)
+
+        new_cookie_jar = requests.cookies.CookieJar()
+        for cookie in cookiejar:
+            new_cookie_jar.set_cookie(cookie)
+
+        new_obj = cls()
+        new_obj.is_logged_in = True
+        new_obj.cookies_jar = new_cookie_jar
+
+        new_obj.sdp_data = new_obj.get_user_info()
+        return new_obj
