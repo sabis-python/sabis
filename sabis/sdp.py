@@ -36,7 +36,7 @@ class SDPSession:
         self.cookies_jar = cookies_jar
         self.is_logged_in = True
 
-        self.sdp_data = self.get_user_info()
+        self.sdp_data: SDPLaterData = self.get_user_info()
         return self
 
     def logout(self):
@@ -49,7 +49,7 @@ class SDPSession:
         self.is_logged_in = False
 
     @require_auth
-    def get_user_info(self):
+    def get_user_info(self) -> SDPLaterData:
         return SDPLaterData.from_dict(requests.get(
             'https://sdpres.sabis.net/api/account',
             cookies = self.cookies_jar
