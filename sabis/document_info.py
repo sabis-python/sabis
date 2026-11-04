@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import requests, shutil
-
 from .orm import QuerySet
 
 UNITS = {
@@ -160,8 +159,13 @@ class Document:
 
     def download_document(self, path: str|Path):
         if isinstance(path, str):
-            path: Path = Path(path)
+            checked_path = Path(path)
+        elif isinstance(path, Path):
+            checked_path = path
 
-        file_path = path / self.name if path.is_dir() else path
-        with file_path.open('wb') as fhandle, requests.get(self.download_url, cookies = self.sdp_session.cookies_jar, stream = True) as response:
+        file_path = checked_path / self.name if checked_path.is_dir() else checked_path
+        with (
+            file_path.open('wb') as fhandle,
+            requests.get(self.download_url, cookies = self.sdp_session.cookies_jar, stream = True) as response
+        ):
             shutil.copyfileobj(response.raw, fhandle)

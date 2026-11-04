@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Iterable, Iterator
 from functools import reduce
 from itertools import filterfalse
 from operator import attrgetter, itemgetter
-from typing import Any, Literal, overload, Self
-from collections.abc import Callable, Iterable, Iterator
+from typing import Any, Literal, Self, overload
+
 
 class ObjectDoesNotExist(Exception):
     pass

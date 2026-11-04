@@ -1,8 +1,5 @@
-from bs4 import BeautifulSoup
-from urllib.parse import parse_qs, urlparse
-
 import requests
-import html, json, base64
+from bs4 import BeautifulSoup
 
 from .exceptions import IncorrectAuthentication
 from .utils import get_cookies
@@ -19,8 +16,6 @@ def _extract_hidden_tokens(content: str):
         fields[input_element['name']] = input_element['value']
 
     return fields
-
-
 
 def login(username: str, password: str):
     with requests.Session() as session:
