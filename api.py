@@ -9,10 +9,9 @@ sdp = SDPSession().login(
 )
 # sdp.save_cookies('./save.txt')
 # sdp = SDPSession.resume('./save.txt')
-
+week = sdp.get_current_week()
 menu = sdp.get_menu_items().get(name__contains="Exam Prep")
 category = menu.get_categories().get(name__contains="Exam Doc")
-document = category.get_documents().first()
+document = category.get_documents()[-1]
 
-print(document)
-document.download_document(path = "./test.pdf")
+print(document.week)

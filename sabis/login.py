@@ -2,7 +2,6 @@ from .http import UnifiedSession
 from bs4 import BeautifulSoup
 
 from .exceptions import IncorrectAuthentication
-from .utils import get_cookies
 
 LOGIN_URL = "https://digitalplatform.sabis.net/default?src=1"
 HOME_URL = "https://digitalplatform.sabis.net/pages/Home"

@@ -5,7 +5,10 @@ from collections.abc import Callable, Iterable, Iterator
 from functools import reduce
 from itertools import filterfalse
 from operator import attrgetter, itemgetter
-from typing import Any, Literal, Self, overload
+from typing import Any, Literal, Self, get_args, overload
+
+from pydantic import GetCoreSchemaHandler
+from pydantic_core import core_schema
 
 
 class ObjectDoesNotExist(Exception):
@@ -60,6 +63,12 @@ def _resolve_attr(obj: Any, path: str) -> Any:
 
 
 class QuerySet[T]:
+    _registry: ClassVar[dict[Any, Any]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls._registry = {}  # each concrete model gets its own registry
+
     def __init__(self, queryset: Iterable[T]) -> None:
         self._data: list[T] = list(queryset)
 
@@ -109,6 +118,26 @@ class QuerySet[T]:
 
     def none(self) -> Self:
         return self.__class__([])
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source_type: Any, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
+        args = get_args(source_type)
+        if not args:  # bare QuerySet: any instance will do
+            return core_schema.is_instance_schema(cls)
+        return core_schema.no_info_wrap_validator_function(
+            cls._validate_pydantic,
+            core_schema.list_schema(handler.generate_schema(args[0])),
+            # dump a QuerySet as the plain list it wraps (else it dumps as an opaque object)
+            serialization=core_schema.wrap_serializer_function_ser_schema(
+                lambda queryset, serializer: serializer(list(queryset))
+            ),
+        )
+
+    @classmethod
+    def _validate_pydantic(cls, value: Any, handler: Callable[[Any], list[T]]) -> QuerySet[T]:
+        if isinstance(value, QuerySet):  # already built (e.g. assignment validation)
+            return value
+        return cls(handler(value))
 
     def order_by(self, *keys: str) -> Self:
         items = list(self._data)

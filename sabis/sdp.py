@@ -3,12 +3,13 @@ import functools, requests
 from pathlib import Path
 from http.cookiejar import LWPCookieJar
 
+from sabis.http import UnifiedSession
+
 from .account_info import SDPLaterData
 from .document_info import Menu
 from .exceptions import NotLoggedIn
 from .login import login
 from .orm import QuerySet
-from .utils import get_cookies
 from .universal_info import Week
 
 def require_auth(func=None, *, require_data: bool = False):
@@ -35,20 +36,18 @@ class SDPSession:
     def login(self, username: str,  password: str):
         session = login(username, password)
 
-        self.session = session
+        self.session: UnifiedSession = session
         self.is_logged_in = True
 
         self.sdp_data: SDPLaterData = self.get_user_info()
         return self
 
     def logout(self):
-        response = requests.get(
+        response = self.session.get(
             'https://digitalplatform.sabis.net/Logout',
-            cookies = self.session,
             allow_redirects = True
         )
 
-        self.session.update(get_cookies(response))
         self.is_logged_in = False
 
     @require_auth

@@ -1,12 +1,20 @@
+from requests import Response
+from requests.cookies import RequestsCookieJar
 from requests.exceptions import HTTPError, Timeout, RequestException
 from requests.sessions import Session
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from .utils import get_cookies
-from .exceptions import SDPRequestError
+from .exceptions import IncorrectAuthentication, SDPRequestError
 
 TIMEOUT = (10, 30)
 RETRIES = 3
+
+def get_cookies(response: Response) -> RequestsCookieJar:
+    """Given a response, return all cookies as a dict."""
+    cookies = response.cookies
+    for r in response.history:
+        cookies.update(r.cookies)
+    return cookies
 
 class UnifiedSession(Session):
     def __init__(self) -> None:
@@ -25,6 +33,9 @@ class UnifiedSession(Session):
             raise SDPRequestError(f"{method} {url}: timed out after {kwargs['timeout']}s") from exc
         except RequestException as exc:
             raise SDPRequestError(f"{method} {url}: {exc}") from exc
+
+        if response.status_code == 401:
+            raise IncorrectAuthentication(f"{method} {url}: Unauthorized with message {response.text}")
 
         try:
             response.raise_for_status()
