@@ -130,4 +130,4 @@ class SDPSession:
         TERMS_URL = f"https://sdpres.sabis.net/api/school/terms?day={current_time}&includeCurrentWeek=true"
 
         response = self._get_request_with_scid(TERMS_URL)
-        return Week.from_allweeks_dict(response.get('CurrentWeek'))
+        return Week.from_dict(response.get('CurrentWeek'))

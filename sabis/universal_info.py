@@ -87,13 +87,7 @@ class Week(BaseModel, IdentityRegistry):
         return (instance.term_number, instance.week_number)
 
     @classmethod
-    def from_allweeks_dict(cls, data: dict) -> Week:
-        require_not_empty_dict(data, cls)
-        new_model = cls.model_validate(data)
-        return cls.register(new_model)
-
-    @classmethod
-    def from_doc_dict(cls, data: dict) -> Week:
+    def from_dict(cls, data: dict) -> Week:
         require_not_empty_dict(data, cls)
         new_model = cls.model_validate(data)
         return cls.register(new_model)

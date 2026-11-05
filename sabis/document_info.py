@@ -87,7 +87,7 @@ class Document(BaseModel):
     is_read: bool = wire("IsRead")
     raw_size: int = wire("Size")
     size_unit: str = wire("SizeUnit")
-    week: Annotated[Week, BeforeValidator(Week.from_doc_dict)] = wire("TermWeek")
+    week: Annotated[Week, BeforeValidator(Week.from_dict)] = wire("TermWeek")
     subject: Annotated[Subject | None, BeforeValidator(Subject.from_document_dict)] = wire("SubSubject", None)
     upload_date: datetime|None = wire("UploadedDate", None)
     sdp_session: Any = Field(repr=False, exclude=True)
