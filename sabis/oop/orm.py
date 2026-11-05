@@ -1,13 +1,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Iterator
-from functools import reduce
+from collections.abc import Callable, Iterable
 from itertools import filterfalse
-from operator import attrgetter, itemgetter
 from typing import Any, Literal, Self, get_args, overload
 
-from pydantic import GetCoreSchemaHandler
 from pydantic_core import core_schema
 
 
@@ -46,6 +43,8 @@ def lookups(lookup_name: str) -> Callable[[Any, Any], bool] | None:
 
 
 def _get_single(obj: Any, key: str) -> Any:
+    if obj is None:
+        return None
     try:
         return getattr(obj, key)
     except AttributeError:
@@ -53,30 +52,50 @@ def _get_single(obj: Any, key: str) -> Any:
     try:
         return obj[key]
     except (KeyError, TypeError):
-        raise ValueError(f'Object {obj!r} does not have attribute or key: {key}')
+        return None
 
 
 def _resolve_attr(obj: Any, path: str) -> Any:
     if '.' not in path:
         return _get_single(obj, path)
-    return reduce(_get_single, path.split('.'), obj)
+
+    current = obj
+    for part in path.split('.'):
+        current = _get_single(current, part)
+        if current is None:
+            return None
+    return current
+
+def _make_hashable(obj: Any) -> Any:
+    """Recursively convert unhashable types (dicts, models, custom objects, lists) into hashable tuples."""
+    if isinstance(obj, dict):
+        return tuple(sorted((k, _make_hashable(v)) for k, v in obj.items()))
+    elif isinstance(obj, (list, tuple)):
+        return tuple(_make_hashable(x) for x in obj)
+    elif isinstance(obj, set):
+        return tuple(sorted(_make_hashable(x) for x in obj))
+
+    # Support Pydantic models or objects with serialization methods
+    for meth_name in ('model_dump', 'dict'):
+        if hasattr(obj, meth_name) and callable(getattr(obj, meth_name)):
+            try:
+                return _make_hashable(getattr(obj, meth_name)())
+            except Exception:
+                pass
+
+    # Support general custom objects via their __dict__ / vars()
+    if hasattr(obj, '__dict__'):
+        try:
+            return tuple(sorted((k, _make_hashable(v)) for k, v in vars(obj).items()))
+        except Exception:
+            pass
+
+    return obj
 
 
-class QuerySet[T]:
-    _registry: ClassVar[dict[Any, Any]] = {}
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        cls._registry = {}  # each concrete model gets its own registry
-
-    def __init__(self, queryset: Iterable[T]) -> None:
-        self._data: list[T] = list(queryset)
-
-    def __iter__(self) -> Iterator[T]:
-        return iter(self._data)
-
-    def __contains__(self, item: object) -> bool:
-        return item in self._data
+class QuerySet[T](list[T]):
+    def __init__(self, queryset: Iterable[T] = ()) -> None:
+        super().__init__(queryset)
 
     @overload
     def __getitem__(self, index: int) -> T: ...
@@ -84,74 +103,70 @@ class QuerySet[T]:
     def __getitem__(self, index: slice) -> Self: ...
     def __getitem__(self, index: int | slice) -> T | Self:
         if isinstance(index, slice):
-            return self.__class__(self._data[index])
-        return self._data[index]
-
-    def __len__(self) -> int:
-        return len(self._data)
-
-    def __bool__(self) -> bool:
-        return bool(self._data)
+            return self.__class__(super().__getitem__(index))
+        return super().__getitem__(index)
 
     def __repr__(self) -> str:
-        if not self._data:
+        if not self:
             return '<QuerySet (empty)>'
-        return f'<QuerySet [{self._data[0].__class__.__name__}] x{len(self)}>'
+        return f'<QuerySet [{self[0].__class__.__name__}] x{len(self)}>'
+
+    def __add__(self, other: Iterable[T]) -> Self:
+        if not isinstance(other, Iterable):
+            return NotImplemented
+        return self._copy(list(self) + list(other))
+
+    def __radd__(self, other: Iterable[T]) -> Self:
+        if not isinstance(other, Iterable):
+            return NotImplemented
+        return self._copy(list(other) + list(self))
 
     def _copy(self, queryset: Iterable[T]) -> Self:
         return self.__class__(queryset)
 
     def first(self) -> T | None:
-        return self._data[0] if self._data else None
+        return self[0] if self else None
 
     def last(self) -> T | None:
-        return self._data[-1] if self._data else None
+        return self[-1] if self else None
 
     def exists(self) -> bool:
-        return bool(self._data)
+        return bool(self)
 
     def count(self) -> int:
-        return len(self._data)
+        return len(self)
 
     def all(self) -> Self:
-        return self._copy(list(self._data))
+        return self._copy(list(self))
 
     def none(self) -> Self:
         return self.__class__([])
 
     @classmethod
-    def __get_pydantic_core_schema__(cls, source_type: Any, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
+    def __get_pydantic_core_schema__(cls, source_type, handler):
         args = get_args(source_type)
-        if not args:  # bare QuerySet: any instance will do
-            return core_schema.is_instance_schema(cls)
-        return core_schema.no_info_wrap_validator_function(
-            cls._validate_pydantic,
-            core_schema.list_schema(handler.generate_schema(args[0])),
-            # dump a QuerySet as the plain list it wraps (else it dumps as an opaque object)
-            serialization=core_schema.wrap_serializer_function_ser_schema(
-                lambda queryset, serializer: serializer(list(queryset))
-            ),
-        )
+        item = handler.generate_schema(list[args[0]] if args else list[Any])
+        return core_schema.no_info_wrap_validator_function(cls._validate_pydantic, item)
 
     @classmethod
     def _validate_pydantic(cls, value: Any, handler: Callable[[Any], list[T]]) -> QuerySet[T]:
-        if isinstance(value, QuerySet):  # already built (e.g. assignment validation)
+        if isinstance(value, QuerySet):
             return value
         return cls(handler(value))
 
     def order_by(self, *keys: str) -> Self:
-        items = list(self._data)
+        items = list(self)
         for key in reversed(keys):
-            reverse = key.startswith('-')
+            is_reverse = key.startswith('-')
             attr_path = key.lstrip('-').replace('__', '.')
-            try:
-                items.sort(key=attrgetter(attr_path), reverse=reverse)
-            except AttributeError:
-                items.sort(key=itemgetter(attr_path), reverse=reverse)
+
+            key_getter = lambda obj: _resolve_attr(obj, attr_path)
+            items.sort(key=key_getter, reverse=is_reverse)
         return self._copy(items)
 
     def _compile_filter(self, **kwargs: Any) -> list[tuple[Callable[[Any, Any], bool] | None, str, Any]]:
         compiled: list[tuple[Callable[[Any, Any], bool] | None, str, Any]] = []
+
         for key, value in kwargs.items():
             parts = key.split('__')
             field_lookup = lookups(parts[-1])
@@ -168,6 +183,7 @@ class QuerySet[T]:
         def _filter(obj: Any) -> bool:
             for field_lookup, attr_path, value in compiled:
                 target = _resolve_attr(obj, attr_path)
+
                 if callable(value):
                     if not value(target):
                         return False
@@ -182,35 +198,40 @@ class QuerySet[T]:
         return _filter
 
     def filter(self, **kwargs: Any) -> Self:
-        return self._copy(filter(self._filter_or_exclude(**kwargs), self._data))
+        return self._copy(filter(self._filter_or_exclude(**kwargs), self))
 
     def exclude(self, **kwargs: Any) -> Self:
-        return self._copy(filterfalse(self._filter_or_exclude(**kwargs), self._data))
+        return self._copy(filterfalse(self._filter_or_exclude(**kwargs), self))
 
     def distinct(self) -> Self:
         seen: set[Any] = set()
         result: list[T] = []
-        for item in self._data:
-            if item in seen:
-                continue
+
+        for item in self:
             try:
-                seen.add(item)
+                hash(item)
+                fingerprint = item
             except TypeError:
-                if item in result:
-                    continue
+                fingerprint = _make_hashable(item)
+
+            if fingerprint in seen:
+                continue
+
+            seen.add(fingerprint)
             result.append(item)
+
         return self._copy(result)
 
     def values(self, *fields: str) -> QuerySet[dict[str, Any]]:
         if not fields:
             return QuerySet([
                 dict(item) if isinstance(item, dict) else dict(vars(item))
-                for item in self._data
+                for item in self
             ])
         resolved = [f.replace('__', '.') for f in fields]
         return QuerySet([
             {f: _resolve_attr(item, f) for f in resolved}
-            for item in self._data
+            for item in self
         ])
 
     @overload
@@ -222,11 +243,11 @@ class QuerySet[T]:
             if len(fields) != 1:
                 raise TypeError("'flat' is only valid when values_list is called with a single field.")
             f = fields[0].replace('__', '.')
-            return QuerySet([_resolve_attr(item, f) for item in self._data])
+            return QuerySet([_resolve_attr(item, f) for item in self])
         resolved = [f.replace('__', '.') for f in fields]
         return QuerySet([
             tuple(_resolve_attr(item, f) for f in resolved)
-            for item in self._data
+            for item in self
         ])
 
     def get(self, **kwargs: Any) -> T:

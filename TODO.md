@@ -1,7 +1,7 @@
 
 - [X] Support Subsubjects
 - [X] Centralize HTTP Requests
-- [ ] Fix QuerySet to be more robust
-- [ ] Support Quizzes Metadata
+- [X] Fix QuerySet to be more robust
+- [X] Support Quizzes Metadata
 - [ ] Merge other repo of quiz handling but after major cleaning
 - [ ]

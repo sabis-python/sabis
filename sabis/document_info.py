@@ -4,11 +4,10 @@ from pathlib import Path
 from typing import Any, Annotated
 
 import shutil
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
+from pydantic import BeforeValidator, Field, computed_field
 
-from .orm import QuerySet
+from .oop import QuerySet, NulledDatetime, wire, SABISBaseModel
 from .universal_info import Subject, Week
-from .utils import NulledDatetime, wire, require_not_empty_dict, CONFIG_DICT
 from .quizzes import Quiz
 
 UNITS = {
@@ -17,9 +16,7 @@ UNITS = {
     "G": 1024 * 1024 * 1024,
 }
 
-class Menu(BaseModel):
-    model_config = CONFIG_DICT
-
+class Menu(SABISBaseModel):
     id: int = wire("MenuItemId")
     name: str = wire("MenuItemDescription")
     url: str = wire("ComponentURL")
@@ -29,7 +26,6 @@ class Menu(BaseModel):
 
     @classmethod
     def from_dict(cls, data: dict, session: Any) -> Menu:
-        require_not_empty_dict(data, cls)
         data_copy = dict(data)
         inner = dict(data_copy.pop("Item") or {})
 
@@ -46,23 +42,16 @@ class Menu(BaseModel):
         categories = []
         categories_json = self.sdp_session._get_request_with_scid(CAT_URL)
         for category in categories_json:
-            categories.append(Category.from_dict(category, session = self.sdp_session, parent_menu = self))
+            categories.append(Category.from_dict(category, sdp_session = self.sdp_session, parent_menu = self))
 
         return QuerySet(categories)
 
 
-class Category(BaseModel):
-    model_config = CONFIG_DICT
-
+class Category(SABISBaseModel):
     id: int = wire("CategoryId")
     name: str = wire("CategoryDescription")
     sdp_session: Any = Field(repr=False, exclude=True)
     parent_menu: Menu = Field(repr=False, exclude=True)
-
-    @classmethod
-    def from_dict(cls, data: dict, session: Any, parent_menu: Menu) -> Category:
-        require_not_empty_dict(data, cls)
-        return cls(**data, sdp_session=session, parent_menu=parent_menu)
 
     def get_documents(self) -> QuerySet[Document]:
         DOC_URL = "https://sdpres.sabis.net/api/download/getdownloads/-1/{}?term=-1&categoryId={}&accountId={}&menuId={}"
@@ -72,7 +61,7 @@ class Category(BaseModel):
 
         documents = []
         for document in documents_json:
-            documents.append(Document.from_dict(document, parent_category=self, session=self.sdp_session))
+            documents.append(Document.from_dict(document, parent_category=self, sdp_session=self.sdp_session))
 
         return QuerySet(documents)
 
@@ -95,7 +84,14 @@ class Category(BaseModel):
         QUIZ_URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quiz-list?term={}&week={}&accountId={}"
         QUIZ_URL = QUIZ_URL.format(terms_str, weeks_str, self.sdp_session.sdp_data.identifier.account_id)
 
-        quiz_json = self.sdp_session._get_request_with_scid(QUIZ_URL)
+        return self._get_any_quiz_url(QUIZ_URL)
+
+    def get_period_quizzes(self) -> QuerySet[Quiz]:
+        URL = f'https://sdpsessionplayer.sabis.net/api/quizzes/periodic-quiz-list?accountId={self.sdp_session.sdp_data.identifier.account_id}'
+        return self._get_any_quiz_url(URL)
+
+    def _get_any_quiz_url(self, URL: str) -> QuerySet[Quiz]:
+        quiz_json = self.sdp_session._get_request_with_scid(URL)
 
         quizzes = []
         for subjected_quizzes in quiz_json:
@@ -113,16 +109,14 @@ class Category(BaseModel):
 
 #=================================================== Document Clas =========================++++++#
 
-class Document(BaseModel):
-    model_config = CONFIG_DICT
-
+class Document(SABISBaseModel):
     document_school_id: int = wire("DocumentSchoolLinkId")
     download_document_id: int = wire("DownloadDocumentId")
     name: str = wire("Name")
     is_read: bool = wire("IsRead")
     raw_size: int = wire("Size")
     size_unit: str = wire("SizeUnit")
-    week: Annotated[Week, BeforeValidator(Week.from_dict)] = wire("TermWeek")
+    week: Week = wire("TermWeek")
     subject: Annotated[Subject | None, BeforeValidator(Subject.from_document_dict)] = wire("SubSubject", None)
     upload_date: NulledDatetime = wire("UploadedDate", None)
     sdp_session: Any = Field(repr=False, exclude=True)
@@ -133,11 +127,6 @@ class Document(BaseModel):
         """Size in bytes, computed from the raw Size * SizeUnit the API delivers."""
         prefix = self.size_unit[:-1]
         return self.raw_size * UNITS.get(prefix, 1)
-
-    @classmethod
-    def from_dict(cls, data: dict, session: Any, parent_category: Category) -> Document:
-        require_not_empty_dict(data, cls)
-        return cls(**data, sdp_session=session, parent_category=parent_category)
 
     @property
     def download_url(self) -> str:

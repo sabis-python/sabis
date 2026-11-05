@@ -4,12 +4,9 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel
-from .utils import require_not_empty_dict, wire, CONFIG_DICT
+from .oop import wire, SABISBaseModel
 
-class Name(BaseModel):
-    model_config = CONFIG_DICT
-
+class Name(SABISBaseModel):
     title: str | None = None
     full: str
     first: str
@@ -17,9 +14,7 @@ class Name(BaseModel):
     last: str
 
 
-class Grade(BaseModel):
-    model_config = CONFIG_DICT
-
+class Grade(SABISBaseModel):
     number: str
     level: str
     section: str
@@ -33,36 +28,22 @@ class Gender(Enum):
         return self.name
 
 
-class School(BaseModel):
-    model_config = CONFIG_DICT
-
+class School(SABISBaseModel):
     id: str = wire("SchoolId")
     code: str = wire("SchoolCode")
     long_name: str = wire("SchoolLongName", "")
     short_name: str = wire("SchoolShortName", "")
 
-    @classmethod
-    def from_dict(cls, data: dict) -> School:
-        require_not_empty_dict(data, cls)
-        return cls.model_validate(data)
-
-
-class Identifiers(BaseModel):
+class Identifiers(SABISBaseModel):
     """These are technical identifiers that most people won't care about."""
-
-    model_config = CONFIG_DICT
-
     unique_id: str
     account_id: str
     mapped_account_id: str
     school_user_id: str
 
 
-class SDPLaterData(BaseModel):
+class SDPLaterData(SABISBaseModel):
     """The /api/account payload, parsed the same way as the original dataclass."""
-
-    model_config = CONFIG_DICT
-
     username: str
 
     name: Name
@@ -84,7 +65,6 @@ class SDPLaterData(BaseModel):
 
     @classmethod
     def from_dict(cls, data: dict) -> SDPLaterData:
-        require_not_empty_dict(data, cls)
         data_copy = dict(data)
         try:
             return cls(

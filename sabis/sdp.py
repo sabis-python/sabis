@@ -9,7 +9,7 @@ from .account_info import SDPLaterData
 from .document_info import Menu
 from .exceptions import NotLoggedIn
 from .login import login
-from .orm import QuerySet
+from .oop import QuerySet
 from .universal_info import Week
 
 def require_auth(func=None, *, require_data: bool = False):
@@ -138,4 +138,4 @@ class SDPSession:
 
         response = self._get_request_with_scid(TERMS_URL)
 
-        return [Week.from_dict(week) for week in response]
+        return QuerySet([Week.from_dict(week) for week in response])
