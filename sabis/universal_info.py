@@ -3,16 +3,15 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, ClassVar, Self
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 from .utils import require_not_empty_dict, wire
 
 _NULL_DATE = "0001-01-01T00:00:00"
 
-class IdentityRegistry:
-    """Reusable registry base class for Pydantic models or plain objects."""
-
-    # Each subclass gets its own isolated dictionary registry automatically
-    _registry: ClassVar[dict[Any, Any]]
+class RegisteredModel(BaseModel):
+    # Class-level global registries per model type
+    _registry: ClassVar[dict[Any, Any]] = {}
+    registered_fields: ClassVar[None | list[str]] = None
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
@@ -20,27 +19,37 @@ class IdentityRegistry:
 
     @classmethod
     def get_identifier(cls, instance: Self) -> Any:
-        """Override this in subclasses to return the key (e.g. self.code or (term, week))."""
+        """Override this in your models to return the unique key."""
         raise NotImplementedError
 
+    @model_validator(mode='wrap')
     @classmethod
-    def register(cls, new_instance: Self) -> Self:
-        key = cls.get_identifier(new_instance)
+    def _auto_register(cls, data: Any, handler: ModelWrapValidatorHandler[Self]) -> Self:
+        """Runs automatically after model_validate() or model_validate_json()."""
+        self = handler(data)
+        key = cls.get_identifier(self)
         if key is None:
-            return new_instance
+            return self
 
-        if key not in cls._registry:
-            cls._registry[key] = new_instance
-            return new_instance
+        if key not in self._registry:
+            self._registry[key] = self
+            return self
 
-        # Enrich existing cached instance with new non-null fields
-        existing = cls._registry[key]
-        for field in type(new_instance).model_fields:
-            new_val = getattr(new_instance, field)
+        if self.__class__.registered_fields is None:
+            self.__class__.registered_fields = type(self).model_fields
+
+        # Merge new non-null fields into the existing cached instance
+        existing = self._registry[key]
+        for field in self.registered_fields:
+            new_val = getattr(self, field)
             if new_val is not None and getattr(existing, field) is None:
                 setattr(existing, field, new_val)
 
         return existing
+
+    @classmethod
+    def clear_cache(cls) -> None:
+        cls._registry.clear()
 
     @classmethod
     def clear_cache(cls) -> None:
@@ -62,7 +71,7 @@ class WeekendData(BaseModel):
         return dt.isoweekday() in (self.first_day, self.second_day)
 
 
-class Week(BaseModel, IdentityRegistry):
+class Week(RegisteredModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
     term_number: int = wire("Term")
@@ -89,8 +98,7 @@ class Week(BaseModel, IdentityRegistry):
     @classmethod
     def from_dict(cls, data: dict) -> Week:
         require_not_empty_dict(data, cls)
-        new_model = cls.model_validate(data)
-        return cls.register(new_model)
+        return cls.model_validate(data)
 
     def is_weekend(self, dt: datetime) -> bool | None:
         if self.weekend is not None:
@@ -107,7 +115,7 @@ class SubSubject(BaseModel):
     id: int|None = wire("SubSubjectId")
 
 
-class Subject(BaseModel, IdentityRegistry):
+class Subject(RegisteredModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
     name: str = wire("Name")
@@ -128,8 +136,8 @@ class Subject(BaseModel, IdentityRegistry):
         subject = data.get("Subject")
         name, code, id = subject.get("Name"), subject.get("Code"), subject.get("CoreSubjectId", None)
 
-        new_model = cls(name = name, code = code, id = id, sub_subject = sub_subject)
-        return cls.register(new_model)
+        new_model = {"name": name, "code": code, "id": id, "sub_subject": sub_subject}
+        return cls._auto_register(new_model, cls.model_validate)
 
     @classmethod
     def get_identifier(cls, instance: Self) -> Any:

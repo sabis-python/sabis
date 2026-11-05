@@ -10,6 +10,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_fie
 from .orm import QuerySet
 from .universal_info import Subject, Week
 from .utils import wire, require_not_empty_dict
+from .quizzes import Quiz
 
 UNITS = {
     "K": 1024,
@@ -75,6 +76,41 @@ class Category(BaseModel):
             documents.append(Document.from_dict(document, parent_category=self, session=self.sdp_session))
 
         return QuerySet(documents)
+
+    def get_quizzes(self, weeks: list[Week]|QuerySet[Week]|Week) -> QuerySet[Quiz]:
+        if isinstance(weeks, Week):
+            weeks = [weeks]
+
+        week_nums, term_nums = [], []
+        for week in weeks:
+            week_str, term_str = str(week.week_number), str(week.term_number)
+            if week_str not in week_nums:
+                week_nums.append(week_str)
+
+            if term_str not in term_nums:
+                term_nums.append(term_str)
+
+        weeks_str = ','.join(week_nums)
+        terms_str = ','.join(term_nums)
+
+        QUIZ_URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quiz-list?term={}&week={}&accountId={}"
+        QUIZ_URL = QUIZ_URL.format(terms_str, weeks_str, self.sdp_session.sdp_data.identifier.account_id)
+
+        quiz_json = self.sdp_session._get_request_with_scid(QUIZ_URL)
+
+        quizzes = []
+        for subjected_quizzes in quiz_json:
+            name, code = subjected_quizzes['SubjectName'], subjected_quizzes['SubjectCode']
+            subject  = Subject(name = name, code = code)
+
+            for quiz in subjected_quizzes['Quizzes']:
+                if quiz.get('Order', -1) == -1:
+                    continue
+
+                quiz_model = Quiz.from_dict(quiz, subject)
+                quizzes.append(quiz_model)
+
+        return QuerySet(quizzes)
 
 #=================================================== Document Clas =========================++++++#
 

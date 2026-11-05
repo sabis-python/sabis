@@ -1,16 +1,19 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..orm import QuerySet
-from ..universal_info import IdentityRegistry
+from ..universal_info import Subject, Week, RegisteredModel
 from ..utils import require_not_empty_dict, wire
 
+CONFIG =  ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
-class Section(BaseModel, IdentityRegistry):
-    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
+
+class Section(RegisteredModel):
+    model_config = CONFIG
 
     code: str = wire('SectionNumber')
     name: str | None = wire('Description', None)
@@ -28,10 +31,10 @@ class Section(BaseModel, IdentityRegistry):
         require_not_empty_dict(data, cls)
         section = cls.model_validate(data)
         section.parent_chapter = chapter
-        return cls.register(section)
+        return section
 
 
-class Chapter(BaseModel, IdentityRegistry):
+class Chapter(RegisteredModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
 
     code: str = wire('ChapterNumber')
@@ -51,15 +54,14 @@ class Chapter(BaseModel, IdentityRegistry):
         require_not_empty_dict(data, cls)
         chapter = cls.model_validate(data)
         chapter.parent_book = book
-        canonical = cls.register(chapter)
+
         for section in chapter.sections:    # fresh sections, canonical parent
-            section.parent_chapter = canonical
-            Section.register(section)
-        return canonical
+            section.parent_chapter = chapter
+        return chapter
 
 
-class QuizBook(BaseModel, IdentityRegistry):
-    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
+class QuizBook(RegisteredModel):
+    model_config = CONFIG
 
     code: str = wire('BookNumber')
     name: str | None = wire('Description', None)
@@ -72,15 +74,39 @@ class QuizBook(BaseModel, IdentityRegistry):
     @classmethod
     def from_dict(cls, data: dict) -> QuizBook:
         require_not_empty_dict(data, cls)
-        fresh = cls.model_validate(data)
-        book = cls.register(fresh)
-        for chapter in fresh.chapters:      # fresh copy: its data must reach the registry
+        book = cls.model_validate(data)
+
+        for chapter in book.chapters:      # fresh copy: its data must reach the registry
             chapter.parent_book = book
-            canonical = Chapter.register(chapter)
+
             for section in chapter.sections:
-                section.parent_chapter = canonical
-                Section.register(section)
+                section.parent_chapter = chapter
         return book
 
 class Quiz(BaseModel):
+    model_config = CONFIG
+
     name: str = wire('Description')
+    id: str = wire('QuizId')
+
+    question_count: int = wire('NumberOfQuestions')
+
+    uploaded_date: datetime = wire('UploadedDate')
+    start_date: datetime|None = wire('StartDate')
+    end_date: datetime|None = wire('EndDate')
+    submit_date: datetime|None = wire('SubmitDate')
+
+    quiz_books: QuerySet[QuizBook] = wire('QuizBooks')
+
+    week: Week = wire('Week')
+    subject: Subject = wire('Subject')
+
+    @classmethod
+    def from_dict(cls, data: dict, subject: Subject):
+        require_not_empty_dict(data, cls)
+        data_copy = data.copy()
+
+        data_copy['Week'] = data_copy.pop('TermsDetails')[0]
+        data_copy['Subject'] = subject
+        fresh = cls.model_validate(data_copy)
+        return fresh

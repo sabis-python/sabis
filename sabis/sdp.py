@@ -62,7 +62,10 @@ class SDPSession:
             url,
             *args,
             **kwargs,
-            headers = {'scid': self.sdp_data.school.id}
+            headers = {
+                'scid': self.sdp_data.school.id,
+                'Content-Type': 'application/json'
+            }
         ).json()
 
     def get_current_academic_year(self):
@@ -128,3 +131,11 @@ class SDPSession:
 
         response = self._get_request_with_scid(TERMS_URL)
         return Week.from_dict(response.get('CurrentWeek'))
+
+    @require_auth(require_data=True)
+    def get_all_weeks(self, term_number: int = 1):
+        TERMS_URL = f"https://sdpres.sabis.net/api/school/allweeksperterms?schoolId={self.sdp_data.school.id}&selectedTerms={term_number}"
+
+        response = self._get_request_with_scid(TERMS_URL)
+
+        return [Week.from_dict(week) for week in response]
