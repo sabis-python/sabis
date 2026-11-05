@@ -1,4 +1,4 @@
-import requests
+from .http import UnifiedSession
 from bs4 import BeautifulSoup
 
 from .exceptions import IncorrectAuthentication
@@ -18,9 +18,8 @@ def _extract_hidden_tokens(content: str):
     return fields
 
 def login(username: str, password: str):
-    with requests.Session() as session:
+    with UnifiedSession() as session:
         initial_response = session.get(LOGIN_URL, allow_redirects = True)
-        session.cookies.update(get_cookies(initial_response))
 
         form_data = _extract_hidden_tokens(initial_response.text)
         form_data.update({"Input.Email": username, "Input.Password": password, "Input.RememberMe": False})
@@ -28,13 +27,11 @@ def login(username: str, password: str):
         login_response = session.post(
             url = initial_response.url,
             data = form_data,
-            cookies = session.cookies,
             allow_redirects = True,
             headers = {
                 "Content-Type": "application/x-www-form-urlencoded"
             }
         )
-        session.cookies.update(get_cookies(login_response))
         if (login_response.url == initial_response.url):
             raise IncorrectAuthentication("Most likely your username and password are incorrect! Truncated Response: " + login_response.text[:200])
         elif '/connect/authorize' in login_response.url:
@@ -52,7 +49,6 @@ def login(username: str, password: str):
                 "Content-Type": "application/x-www-form-urlencoded"
             }
         )
-        session.cookies.update(get_cookies(authorization_response))
 
         assert HOME_URL in authorization_response.url
-        return session.cookies
+        return session

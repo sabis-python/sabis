@@ -3,3 +3,6 @@ class IncorrectAuthentication(Exception):
 
 class NotLoggedIn(Exception):
     pass
+
+class SDPRequestError(Exception):
+    pass

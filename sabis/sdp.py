@@ -33,9 +33,9 @@ class SDPSession:
         self.menus: list[Menu] = []
 
     def login(self, username: str,  password: str):
-        cookies_jar = login(username, password)
+        session = login(username, password)
 
-        self.cookies_jar = cookies_jar
+        self.session = session
         self.is_logged_in = True
 
         self.sdp_data: SDPLaterData = self.get_user_info()
@@ -44,27 +44,25 @@ class SDPSession:
     def logout(self):
         response = requests.get(
             'https://digitalplatform.sabis.net/Logout',
-            cookies = self.cookies_jar,
+            cookies = self.session,
             allow_redirects = True
         )
 
-        self.cookies_jar.update(get_cookies(response))
+        self.session.update(get_cookies(response))
         self.is_logged_in = False
 
     @require_auth
     def get_user_info(self) -> SDPLaterData:
-        return SDPLaterData.from_dict(requests.get(
+        return SDPLaterData.from_dict(self.session.get(
             'https://sdpres.sabis.net/api/account',
-            cookies = self.cookies_jar
         ).json())
 
     @require_auth(require_data = True)
     def _get_request_with_scid(self, url, *args, **kwargs):
-        return requests.get(
+        return self.session.get(
             url,
             *args,
             **kwargs,
-            cookies = self.cookies_jar,
             headers = {'scid': self.sdp_data.school.id}
         ).json()
 
@@ -102,7 +100,7 @@ class SDPSession:
     def save_cookies(self, path: str|Path):
         resultant_path = Path(path).absolute()
         storable_cookie_jar = LWPCookieJar()
-        for cookie in self.cookies_jar:
+        for cookie in self.session:
             storable_cookie_jar.set_cookie(cookie)
 
         storable_cookie_jar.save(str(resultant_path), ignore_discard=True, ignore_expires=True)
@@ -119,7 +117,7 @@ class SDPSession:
 
         new_obj = cls()
         new_obj.is_logged_in = True
-        new_obj.cookies_jar = new_cookie_jar
+        new_obj.session = new_cookie_jar
 
         new_obj.sdp_data = new_obj.get_user_info()
         return new_obj

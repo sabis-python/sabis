@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Annotated
 
-import requests, shutil
+import shutil
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field
 
 from .orm import QuerySet
@@ -114,14 +114,11 @@ class Document(BaseModel):
         )
 
     def download_document(self, path: str | Path):
-        if isinstance(path, str):
-            checked_path = Path(path)
-        elif isinstance(path, Path):
-            checked_path = path
+        checked_path = Path(path)
 
         file_path = checked_path / self.name if checked_path.is_dir() else checked_path
         with (
             file_path.open('wb') as fhandle,
-            requests.get(self.download_url, cookies = self.sdp_session.cookies_jar, stream = True) as response
+            self.sdp_session.session.get(self.download_url, stream = True) as response
         ):
             shutil.copyfileobj(response.raw, fhandle)
