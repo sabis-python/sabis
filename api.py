@@ -12,7 +12,7 @@ sdp = SDPSession().login(
 weeks = sdp.get_all_weeks()
 #
 
-menu = sdp.get_menu_items().get(name__contains="Exam Prep")
-category = menu.get_categories().get(name__contains="Exam Doc")
-quizzes = category.get_documents()[100].week
+menu = sdp.get_menu_items().get(name__icontains="Exam Prep")
+category = menu.get_categories().get(name__icontains="Course")
+quizzes = category.get_documents()
 print(quizzes)

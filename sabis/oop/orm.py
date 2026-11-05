@@ -68,12 +68,17 @@ def _resolve_attr(obj: Any, path: str) -> Any:
 
 def _make_hashable(obj: Any) -> Any:
     """Recursively convert unhashable types (dicts, models, custom objects, lists) into hashable tuples."""
+    try:
+        return hash(obj)
+    except TypeError:
+        pass
+
     if isinstance(obj, dict):
-        return tuple(sorted((k, _make_hashable(v)) for k, v in obj.items()))
+        return tuple(sorted( (k, _make_hashable(v)) for k, v in obj.items() ))
     elif isinstance(obj, (list, tuple)):
-        return tuple(_make_hashable(x) for x in obj)
+        return tuple(sorted( _make_hashable(x) for x in obj ))
     elif isinstance(obj, set):
-        return tuple(sorted(_make_hashable(x) for x in obj))
+        return tuple(_make_hashable(x) for x in obj)
 
     # Support Pydantic models or objects with serialization methods
     for meth_name in ('model_dump', 'dict'):
@@ -203,6 +208,9 @@ class QuerySet[T](list[T]):
     def exclude(self, **kwargs: Any) -> Self:
         return self._copy(filterfalse(self._filter_or_exclude(**kwargs), self))
 
+    def _get_frozen_set(self) -> frozenset:
+        return frozenset(_make_hashable(item) for item in self)
+
     def distinct(self) -> Self:
         seen: set[Any] = set()
         result: list[T] = []
@@ -258,3 +266,6 @@ class QuerySet[T](list[T]):
         if num == 0:
             raise ObjectDoesNotExist("Matching query does not exist.")
         raise MultipleObjectsReturned(f"get() returned more than one -- it returned {num}!")
+
+    def symmetric_difference(self, other: QuerySet):
+        return self._get_frozen_set().symmetric_difference(other._get_frozen_set())

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime
-from pydantic import Field
+from pydantic import Field, SkipValidation, model_validator
+from typing import Annotated
 
 from ..oop import QuerySet, wire, NulledDatetime, SABISBaseModel
 from ..universal_info import Subject, Week
@@ -11,7 +12,7 @@ class Section(SABISBaseModel):
     name: str | None = wire('Description', None)
 
     # back-reference: set before register() (the key needs it), never serialized
-    parent_chapter: Chapter | None = Field(None, repr=False, exclude=True)
+    parent_chapter: Annotated[Chapter | None, SkipValidation] = Field(None, repr=False, exclude=True)
 
 class Chapter(SABISBaseModel):
     code: str = wire('ChapterNumber')
@@ -19,13 +20,21 @@ class Chapter(SABISBaseModel):
     sections: QuerySet[Section] = wire('Sections')
 
     # back-reference: set before register() (the key needs it), never serialized
-    parent_book: QuizBook | None = Field(None, repr=False, exclude=True)
+    parent_book: Annotated[QuizBook | None, SkipValidation] = Field(None, repr=False, exclude=True)
 
 
 class QuizBook(SABISBaseModel):
     code: str = wire('BookNumber')
     name: str | None = wire('Description', None)
     chapters: QuerySet[Chapter] = wire('Chapters')
+
+    @model_validator(mode="after")
+    def _wire_parents(self) -> Self:
+        for chapter in self.chapters:
+            chapter.parent_book = self
+            for section in chapter.sections:
+                section.parent_chapter = chapter
+        return self
 
 class Quiz(SABISBaseModel):
     name: str = wire('Description')

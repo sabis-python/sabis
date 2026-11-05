@@ -6,11 +6,11 @@ from http.cookiejar import LWPCookieJar
 from sabis.http import UnifiedSession
 
 from .account_info import SDPLaterData
-from .document_info import Menu
 from .exceptions import NotLoggedIn
 from .login import login
 from .oop import QuerySet
 from .universal_info import Week
+from .menu import Menu
 
 def require_auth(func=None, *, require_data: bool = False):
     # If used with parentheses, func will be None, so we return a partial with the argument pre-filled
