@@ -4,20 +4,11 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
-
-from .utils import require_not_empty_dict, wire
-
-_CONFIG = ConfigDict(
-    extra="allow",
-    frozen=True,
-    populate_by_name=True,
-    coerce_numbers_to_str=True,  # tolerate numeric StudentNumber etc.
-)
-
+from pydantic import BaseModel
+from .utils import require_not_empty_dict, wire, CONFIG_DICT
 
 class Name(BaseModel):
-    model_config = _CONFIG
+    model_config = CONFIG_DICT
 
     title: str | None = None
     full: str
@@ -27,7 +18,7 @@ class Name(BaseModel):
 
 
 class Grade(BaseModel):
-    model_config = _CONFIG
+    model_config = CONFIG_DICT
 
     number: str
     level: str
@@ -43,7 +34,7 @@ class Gender(Enum):
 
 
 class School(BaseModel):
-    model_config = _CONFIG
+    model_config = CONFIG_DICT
 
     id: str = wire("SchoolId")
     code: str = wire("SchoolCode")
@@ -59,7 +50,7 @@ class School(BaseModel):
 class Identifiers(BaseModel):
     """These are technical identifiers that most people won't care about."""
 
-    model_config = _CONFIG
+    model_config = CONFIG_DICT
 
     unique_id: str
     account_id: str
@@ -70,7 +61,7 @@ class Identifiers(BaseModel):
 class SDPLaterData(BaseModel):
     """The /api/account payload, parsed the same way as the original dataclass."""
 
-    model_config = _CONFIG
+    model_config = CONFIG_DICT
 
     username: str
 

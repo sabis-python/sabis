@@ -9,9 +9,9 @@ sdp = SDPSession().login(
 )
 # sdp.save_cookies('./save.txt')
 # sdp = SDPSession.resume('./save.txt')
-week = sdp.get_all_weeks()
+week = sdp.get_current_week()
 menu = sdp.get_menu_items().get(name__contains="Exam Prep")
 category = menu.get_categories().get(name__contains="Exam Doc")
-document = category.get_quizzes(week).filter(week__week_number = 9).first()
+document = category.get_quizzes(week)
 
 print(document)

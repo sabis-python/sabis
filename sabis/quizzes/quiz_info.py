@@ -7,13 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..orm import QuerySet
 from ..universal_info import Subject, Week, RegisteredModel
-from ..utils import require_not_empty_dict, wire
-
-CONFIG =  ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
-
+from ..utils import require_not_empty_dict, wire, NulledDatetime, CONFIG_DICT
 
 class Section(RegisteredModel):
-    model_config = CONFIG
+    model_config = CONFIG_DICT
 
     code: str = wire('SectionNumber')
     name: str | None = wire('Description', None)
@@ -46,7 +43,6 @@ class Chapter(RegisteredModel):
 
     @classmethod
     def get_identifier(cls, instance: Chapter) -> Any:
-        # no book yet -> None -> the mixin leaves it unregistered
         return (instance.parent_book.code, instance.code) if instance.parent_book else None
 
     @classmethod
@@ -61,7 +57,7 @@ class Chapter(RegisteredModel):
 
 
 class QuizBook(RegisteredModel):
-    model_config = CONFIG
+    model_config = CONFIG_DICT
 
     code: str = wire('BookNumber')
     name: str | None = wire('Description', None)
@@ -84,7 +80,7 @@ class QuizBook(RegisteredModel):
         return book
 
 class Quiz(BaseModel):
-    model_config = CONFIG
+    model_config = CONFIG_DICT
 
     name: str = wire('Description')
     id: str = wire('QuizId')
@@ -92,9 +88,9 @@ class Quiz(BaseModel):
     question_count: int = wire('NumberOfQuestions')
 
     uploaded_date: datetime = wire('UploadedDate')
-    start_date: datetime|None = wire('StartDate')
-    end_date: datetime|None = wire('EndDate')
-    submit_date: datetime|None = wire('SubmitDate')
+    start_date: NulledDatetime = wire('StartDate')
+    end_date: NulledDatetime = wire('EndDate')
+    submit_date: NulledDatetime = wire('SubmitDate')
 
     quiz_books: QuerySet[QuizBook] = wire('QuizBooks')
 

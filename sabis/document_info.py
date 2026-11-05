@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Annotated
 
@@ -9,7 +8,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_fie
 
 from .orm import QuerySet
 from .universal_info import Subject, Week
-from .utils import wire, require_not_empty_dict
+from .utils import NulledDatetime, wire, require_not_empty_dict, CONFIG_DICT
 from .quizzes import Quiz
 
 UNITS = {
@@ -19,7 +18,7 @@ UNITS = {
 }
 
 class Menu(BaseModel):
-    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
+    model_config = CONFIG_DICT
 
     id: int = wire("MenuItemId")
     name: str = wire("MenuItemDescription")
@@ -53,7 +52,7 @@ class Menu(BaseModel):
 
 
 class Category(BaseModel):
-    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
+    model_config = CONFIG_DICT
 
     id: int = wire("CategoryId")
     name: str = wire("CategoryDescription")
@@ -115,7 +114,7 @@ class Category(BaseModel):
 #=================================================== Document Clas =========================++++++#
 
 class Document(BaseModel):
-    model_config = ConfigDict(extra="allow", populate_by_name=True, validate_assignment=True)
+    model_config = CONFIG_DICT
 
     document_school_id: int = wire("DocumentSchoolLinkId")
     download_document_id: int = wire("DownloadDocumentId")
@@ -125,7 +124,7 @@ class Document(BaseModel):
     size_unit: str = wire("SizeUnit")
     week: Annotated[Week, BeforeValidator(Week.from_dict)] = wire("TermWeek")
     subject: Annotated[Subject | None, BeforeValidator(Subject.from_document_dict)] = wire("SubSubject", None)
-    upload_date: datetime|None = wire("UploadedDate", None)
+    upload_date: NulledDatetime = wire("UploadedDate", None)
     sdp_session: Any = Field(repr=False, exclude=True)
     parent_category: Category | None = Field(None, repr=False, exclude=True)
 

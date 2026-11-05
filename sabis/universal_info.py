@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, ClassVar, Self
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
-from .utils import require_not_empty_dict, wire
+from .utils import NulledDatetime, require_not_empty_dict, wire
 
 _NULL_DATE = "0001-01-01T00:00:00"
 
@@ -51,10 +51,6 @@ class RegisteredModel(BaseModel):
     def clear_cache(cls) -> None:
         cls._registry.clear()
 
-    @classmethod
-    def clear_cache(cls) -> None:
-        cls._registry.clear()
-
 class WeekendData(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
@@ -79,17 +75,10 @@ class Week(RegisteredModel):
         validation_alias = AliasChoices("TermWeek", "WeekNumber"),
         serialization_alias = "TermWeek",
     )
-    start: datetime | None = wire("From", None)
-    end: datetime | None = wire("To", None)
+    start: NulledDatetime = wire("From", None)
+    end: NulledDatetime = wire("To", None)
     academic_year: str | None = wire("AcademicYear", None)
     weekend: WeekendData | None = wire("Weekend", None)
-
-    @field_validator("start", "end", mode="before")
-    @classmethod
-    def _treat_null_epoch_as_none(cls, value: Any) -> Any:
-        if value == _NULL_DATE:
-            return None
-        return value
 
     @classmethod
     def get_identifier(cls, instance: Self):
