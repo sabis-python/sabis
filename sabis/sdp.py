@@ -6,7 +6,7 @@ from http.cookiejar import LWPCookieJar
 from sabis.http import UnifiedSession
 
 from .account_info import SDPLaterData
-from .exceptions import NotLoggedIn
+from .exceptions import IncorrectAuthentication, NotLoggedIn
 from .login import login
 from .oop import QuerySet
 from .universal_info import Week
@@ -32,6 +32,7 @@ class SDPSession:
     def __init__(self):
         self.is_logged_in = False
         self.menus: list[Menu] = []
+        self.sdp_data: SDPLaterData|None = None
 
     def login(self, username: str,  password: str):
         session = login(username, password)
@@ -39,7 +40,7 @@ class SDPSession:
         self.session: UnifiedSession = session
         self.is_logged_in = True
 
-        self.sdp_data: SDPLaterData = self.get_user_info()
+        self.sdp_data = self.get_user_info()
         return self
 
     def logout(self):
@@ -59,6 +60,18 @@ class SDPSession:
     @require_auth(require_data = True)
     def _get_request_with_scid(self, url, *args, **kwargs):
         return self.session.get(
+            url,
+            *args,
+            **kwargs,
+            headers = {
+                'scid': self.sdp_data.school.id,
+                'Content-Type': 'application/json'
+            }
+        ).json()
+
+    @require_auth(require_data = True)
+    def _post_request_with_scid(self, url, *args, **kwargs):
+        return self.session.post(
             url,
             *args,
             **kwargs,
@@ -102,7 +115,7 @@ class SDPSession:
     def save_cookies(self, path: str|Path):
         resultant_path = Path(path).absolute()
         storable_cookie_jar = LWPCookieJar()
-        for cookie in self.session:
+        for cookie in self.session.cookies:
             storable_cookie_jar.set_cookie(cookie)
 
         storable_cookie_jar.save(str(resultant_path), ignore_discard=True, ignore_expires=True)
@@ -119,10 +132,26 @@ class SDPSession:
 
         new_obj = cls()
         new_obj.is_logged_in = True
-        new_obj.session = new_cookie_jar
+        new_obj.session = UnifiedSession()
+        new_obj.session.cookies.update(new_cookie_jar)
 
         new_obj.sdp_data = new_obj.get_user_info()
         return new_obj
+
+    @classmethod
+    def resume_or_login_and_save(cls, path: str|Path, username: str, password: str):
+        path = Path(path)
+        try:
+            if path.exists():
+                obj = cls.resume(path)
+            else:
+                obj = cls().login(username, password)
+        except IncorrectAuthentication as exec:
+            obj = cls().login(username, password)
+
+        obj.save_cookies(path)
+        return obj
+
 
     @require_auth(require_data=True)
     def get_current_week(self):

@@ -4,8 +4,9 @@ from typing import Any
 from pydantic import Field
 
 from ..oop import QuerySet, wire, SABISBaseModel
-from .category import Category
+from .category import Category, CATEGORIES
 from .document import Document
+from ..quizzes import Quiz
 
 class Menu(SABISBaseModel):
     id: int = wire("MenuItemId")
@@ -36,6 +37,7 @@ class Menu(SABISBaseModel):
             categories.append(Category.from_dict(category, sdp_session = self.sdp_session, parent_menu = self))
 
         return QuerySet(categories)
-
-Category.model_rebuild()
+for category in CATEGORIES:
+    category.model_rebuild()
+Quiz.model_rebuild()
 Document.model_rebuild()

@@ -50,10 +50,14 @@ class Quiz(SABISBaseModel):
     quiz_books: QuerySet[QuizBook] = wire('QuizBooks')
 
     subject: Subject = wire('Subject')
+    parent_category: Category = wire('Category')
     week: Week|None = wire('Week')
 
+    session_quiz_id: str|None = wire('SessionQuizId', None)
+    level_section_id: str = wire('QuizLevelSectionId')
+
     @classmethod
-    def from_dict(cls, data: dict, subject: Subject):
+    def from_dict(cls, data: dict, subject: Subject, category: Category):
         data_copy = data.copy()
 
         details = data_copy.pop('TermsDetails')
@@ -64,4 +68,11 @@ class Quiz(SABISBaseModel):
 
         data_copy['Week'] = week
         data_copy['Subject'] = subject
+        data_copy['Category'] = category
         return cls.model_validate(data_copy)
+
+    def start(self):
+        return self.parent_category.start_quiz(self)
+
+    def resume(self):
+        return self.parent_category.resume_quiz(self)

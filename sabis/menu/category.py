@@ -5,7 +5,7 @@ from pydantic import Field
 
 from ..oop import QuerySet, wire, SABISBaseModel
 from ..universal_info import Subject, Week
-from ..quizzes import Quiz
+from ..quizzes import Quiz, QuizSession
 from .document import Document
 
 class Category(SABISBaseModel):
@@ -13,6 +13,11 @@ class Category(SABISBaseModel):
     name: str = wire("CategoryDescription")
     sdp_session: Any = Field(repr=False, exclude=True)
     parent_menu: Menu = Field(repr=False, exclude=True)
+
+    @classmethod
+    def from_dict(cls, data: dict, sdp_session: Any, parent_menu: Menu) -> "Category":
+        subtype, document_support = CATEGORY_TABLE.get(data["CategoryId"], cls)   # unknown id -> base class, degrades gracefully
+        return subtype(**data, sdp_session=sdp_session, parent_menu=parent_menu)
 
     def get_documents(self) -> QuerySet[Document]:
         DOC_URL = "https://sdpres.sabis.net/api/download/getdownloads/-1/{}?term=-1&categoryId={}&accountId={}&menuId={}"
@@ -46,10 +51,13 @@ class Category(SABISBaseModel):
                 if quiz.get('Order', -1) == -1:
                     continue
 
-                quiz_model = Quiz.from_dict(quiz, subject)
+                quiz_model = Quiz.from_dict(quiz, subject, self)
                 quizzes.append(quiz_model)
 
         return QuerySet(quizzes)
+
+    def get_quizzes(self, weeks: list[Week]|QuerySet[Week]|Week|None = None) -> QuerySet[Quiz]:
+        raise NotImplemented("To be overriden.")
 
 class ExamDocQuizCategory(Category):
     @property
@@ -79,6 +87,61 @@ class ExamDocQuizCategory(Category):
 
         return self._get_any_quiz_url(QUIZ_URL)
 
+    def is_quiz_attemptable(self, quiz: Quiz):
+        URL = "https://sdpres.sabis.net/api/onlineQuiz/canAttemptAMSQuiz?accountId={}&quizId={}"
+        URL = URL.format(self.sdp_session.sdp_data.identifier.account_id, quiz.id)
+
+        session_data = self.sdp_session._get_request_with_scid(URL)[0]
+        quiz_id = session_data.get('SessionQuizId')
+        return (quiz_id != "BC3djp%2F56bY%3D", quiz_id)
+
+    def start_quiz(self, quiz: Quiz):
+        attemptable, _ = self.is_quiz_attemptable(quiz)
+        if not attemptable:
+            raise ValueError("Failed to start")
+
+        START_URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quizSession?"
+        response = self.sdp_session._post_request_with_scid(
+            START_URL,
+            json = {
+                "quizId":quiz.id,
+                "quizLevelSectionId":quiz.level_section_id,
+                "AccountId":self.sdp_session.sdp_data.identifier.account_id,
+                "quizCourseId":None,
+                "quizCourseGroupId":None
+            }
+        )
+
+        response['SDPSession'] = self.sdp_session
+        return QuizSession.from_dict(response)
+
+    def resume_quiz(self, quiz: Quiz):
+        attemptable, session_id = self.is_quiz_attemptable(quiz)
+        if not attemptable:
+            raise ValueError("Failed to resume")
+
+        is_locked = self.sdp_session._get_request_with_scid(
+            f"https://sdpsessionplayer.sabis.net/api/quizzes/session-lock-status?quizId={quiz.id}"
+        )
+
+        if is_locked:
+            raise ValueError("Failed to resume: Locked!")
+
+        is_time_finished = self.sdp_session._post_request_with_scid(
+            "https://sdpsessionplayer.sabis.net/api/quizzes/sessions/is-time-passed",
+            params = {
+                "quizId":quiz.id,
+                "quizSessionId":session_id,
+                "quizCourseId":None,
+                "quizCourseGroupId":None
+            },
+        )
+
+        if is_time_finished:
+            raise ValueError("Failed to resume: Time finished!")
+
+        return QuizSession(id = session_id, sdp_session = self.sdp_session)
+
 class CoursePracticeCategory(Category):
     def get_quizzes(self, weeks: list[Week]|QuerySet[Week]|Week|None = None) -> QuerySet[Quiz]:
         URL = f'https://sdpsessionplayer.sabis.net/api/quizzes/periodic-quiz-list?accountId={self.sdp_session.sdp_data.identifier.account_id}'
@@ -100,5 +163,6 @@ CATEGORY_TABLE = {
     45: (ExamDocQuizCategory, True),
     46: (Category, True),
     56 : (CoursePracticeCategory, False),
-
 }
+
+CATEGORIES = (category for category, _ in CATEGORY_TABLE.values())

@@ -3,16 +3,15 @@ from dotenv import dotenv_values
 from sabis import SDPSession
 
 config = dotenv_values(".env")
-sdp = SDPSession().login(
+sdp = SDPSession.resume_or_login_and_save(
+    path = './save.txt',
     username = config['USERNAME'],
-    password = config['PASSWORD']
+    password = config['PASSWORD'],
 )
-# sdp.save_cookies('./save.txt')
-# sdp = SDPSession.resume('./save.txt')
-weeks = sdp.get_all_weeks()
-#
+week = sdp.get_all_weeks().get(week_number = 11)
 
 menu = sdp.get_menu_items().get(name__icontains="Exam Prep")
-category = menu.get_categories().get(name__icontains="Course")
-quizzes = category.get_documents()
-print(quizzes)
+category = menu.get_categories().get(name__icontains="Exam Doc")
+
+quiz = category.get_quizzes(week).last()
+print(quiz.resume())
