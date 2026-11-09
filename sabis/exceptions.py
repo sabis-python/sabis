@@ -6,3 +6,6 @@ class NotLoggedIn(Exception):
 
 class SDPRequestError(Exception):
     pass
+
+class QuizPermissionError(Exception):
+    pass

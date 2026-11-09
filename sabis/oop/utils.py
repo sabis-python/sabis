@@ -15,6 +15,8 @@ class SABISBaseModel(BaseModel):
     def from_dict(cls, data: dict, /, **context: Any) -> Self:
         return cls.model_validate({**data, **context})
 
+    def to_dict(self):
+        return self.model_dump()
 
 def wire(name: str, default: Any = PydanticUndefined) -> Any:
     """Field whose validation and serialization key are the same wire key."""

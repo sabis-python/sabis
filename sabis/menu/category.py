@@ -16,7 +16,7 @@ class Category(SABISBaseModel):
 
     @classmethod
     def from_dict(cls, data: dict, sdp_session: Any, parent_menu: Menu) -> "Category":
-        subtype, document_support = CATEGORY_TABLE.get(data["CategoryId"], cls)   # unknown id -> base class, degrades gracefully
+        subtype, is_document_supporting = CATEGORY_TABLE.get(data["CategoryId"], cls)   # unknown id -> base class, degrades gracefully
         return subtype(**data, sdp_session=sdp_session, parent_menu=parent_menu)
 
     def get_documents(self) -> QuerySet[Document]:
@@ -113,6 +113,7 @@ class ExamDocQuizCategory(Category):
         )
 
         response['SDPSession'] = self.sdp_session
+        response['Quiz'] = quiz
         return QuizSession.from_dict(response)
 
     def resume_quiz(self, quiz: Quiz):
@@ -139,8 +140,12 @@ class ExamDocQuizCategory(Category):
 
         if is_time_finished:
             raise ValueError("Failed to resume: Time finished!")
-
-        return QuizSession(id = session_id, sdp_session = self.sdp_session)
+        data = {
+            'SessionId': session_id,
+            'SDPSession': self.sdp_session,
+            'Quiz': quiz
+        }
+        return QuizSession.from_dict(data)
 
 class CoursePracticeCategory(Category):
     def get_quizzes(self, weeks: list[Week]|QuerySet[Week]|Week|None = None) -> QuerySet[Quiz]:

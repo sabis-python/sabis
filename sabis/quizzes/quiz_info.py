@@ -6,6 +6,7 @@ from typing import Annotated
 
 from ..oop import QuerySet, wire, NulledDatetime, SABISBaseModel
 from ..universal_info import Subject, Week
+from ..exceptions import QuizPermissionError
 
 class Section(SABISBaseModel):
     code: str = wire('SectionNumber')
@@ -56,6 +57,11 @@ class Quiz(SABISBaseModel):
     session_quiz_id: str|None = wire('SessionQuizId', None)
     level_section_id: str = wire('QuizLevelSectionId')
 
+    is_unfinished: bool = wire("IsUnfinished")
+    is_deleted: bool = wire("IsDeleted")
+    has_ended: bool = wire("HasEnded")
+
+
     @classmethod
     def from_dict(cls, data: dict, subject: Subject, category: Category):
         data_copy = data.copy()
@@ -71,8 +77,20 @@ class Quiz(SABISBaseModel):
         data_copy['Category'] = category
         return cls.model_validate(data_copy)
 
-    def start(self):
+    def start(self, check_startable = True):
+        if not self.is_resumable and check_startable:
+            raise QuizPermissionError("Quiz is not startable!")
         return self.parent_category.start_quiz(self)
 
-    def resume(self):
+    def resume(self, check_resumable = True):
+        if not self.is_resumable and check_resumable:
+            raise QuizPermissionError("Quiz is not resumable!")
         return self.parent_category.resume_quiz(self)
+
+    @property
+    def is_resumable(self) -> bool:
+        return self.is_unfinished and not self.is_deleted and not self.has_ended
+
+    @property
+    def is_startable(self) -> bool:
+        return not self.is_deleted and not self.has_ended
