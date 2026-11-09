@@ -7,6 +7,7 @@ from typing import Annotated
 from ..oop import QuerySet, wire, NulledDatetime, SABISBaseModel
 from ..universal_info import Subject, Week
 from ..exceptions import QuizPermissionError
+from .session import QuizSession
 
 class Section(SABISBaseModel):
     code: str = wire('SectionNumber')
@@ -77,12 +78,12 @@ class Quiz(SABISBaseModel):
         data_copy['Category'] = category
         return cls.model_validate(data_copy)
 
-    def start(self, check_startable = True):
+    def start(self, check_startable = True) -> QuizSession:
         if not self.is_resumable and check_startable:
             raise QuizPermissionError("Quiz is not startable!")
         return self.parent_category.start_quiz(self)
 
-    def resume(self, check_resumable = True):
+    def resume(self, check_resumable = True) -> QuizSession:
         if not self.is_resumable and check_resumable:
             raise QuizPermissionError("Quiz is not resumable!")
         return self.parent_category.resume_quiz(self)

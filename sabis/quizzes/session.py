@@ -16,7 +16,7 @@ class QuizSession(SABISBaseModel):
     internal_name: str|None = wire('QuizName', None)
 
     initial_remaining_time: float|None = wire('RemainingTime', None)
-    initial_elapsed_time: float|None = wire('ElapsedTime', -1)
+    initial_elapsed_time: float|None = wire('ElapsedTime', None)
     initial_datetime: datetime = Field(default_factory=datetime.now)
 
     questions: QuerySet = wire('Questions', [])
@@ -50,3 +50,58 @@ class QuizSession(SABISBaseModel):
         obj = super().from_dict(data, *args, **kwargs)
         loaded = obj.load_questions()       # the only network call
         return cls.model_validate({**loaded, **data})
+
+    @property
+    def exam_interval(self) -> timedelta | None:
+        if self.total_exam_days is None:                      # untimed / practice
+            return None
+        else:
+            return timedelta(
+                days=self.total_exam_days,
+                hours=self.total_exam_hours,
+                minutes=self.total_exam_mins
+            )
+
+    def _countdown_active(self) -> bool:
+        return self.initial_remaining_time is not None and self.initial_remaining_time >= 0 and self.exam_interval is not None
+
+    @property
+    def exam_start(self) -> datetime | None:
+        if not self._countdown_active():
+            return None
+        passed = self.exam_interval - timedelta(milliseconds=self.initial_remaining_time)
+        return self.initial_datetime - passed
+
+    @property
+    def exam_end(self) -> datetime | None:
+        if not self._countdown_active():
+            return None
+        return self.initial_datetime + timedelta(milliseconds=self.initial_remaining_time)
+
+    @property
+    def exam_remaining_time(self) -> timedelta | None:
+        """Gives the remaining time till the exam's end."""
+        if self.exam_end is None or self.is_submitted or self.has_ended:
+            return None
+        return max(timedelta(0), self.exam_end - datetime.now())
+
+    @property
+    def session_start(self) -> datetime | None:
+        if self.initial_elapsed_time is None:
+            return None
+        return self.initial_datetime - timedelta(milliseconds=self.initial_elapsed_time)
+
+    @property
+    def exam_time_passed(self) -> timedelta | None:
+        """Gives time passed from the exam's start."""# window elapsed, clamped
+        if self.exam_start is None:
+            return None
+        now = min(datetime.now(), self.exam_end)
+        return now - self.exam_start
+
+    @property
+    def session_time_passed(self) -> timedelta | None:
+        """Gives time spent from the user's start of using."""
+        if self.session_start is None:
+            return None
+        return datetime.now() - self.session_start
