@@ -23,7 +23,6 @@ class Question(SABISBaseModel):
 
     url_root_path: str|None = wire('QuestionRootPath', None)
     content_path: str|None = wire('VersionContentPath', None)
-    components: QuerySet = QuerySet([])
 
     def get_file_paths(self):
         URL = "https://sdpsessionplayer.sabis.net/api/quizzes/filePath"
@@ -68,5 +67,3 @@ class Question(SABISBaseModel):
         parsed_input_url = Path(urlparse(url.replace('\\', '/')).path)
         image_path = str(Path('Images/Library') / parsed_input_url.name)
         return urljoin(self.content_url, image_path) + f'?{self.quiz_session.question_access_key}'
-
-    def get_components(self):
