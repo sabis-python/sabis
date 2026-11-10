@@ -28,6 +28,9 @@ class QuizSession(SABISBaseModel):
 
     session_type: int = wire('SessionType', 1)
     session_status: int = wire('SessionStatus', 1)
+    access_key: str|None = wire('SessionAccessKey', None)
+
+    question_answer_key: str|None = wire('QuestionsAccessKey', None)
 
     def load_questions(self):
         URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quizQuestions?quizId={}&prepListId=-1&sessionId={}&sessionType=1"
@@ -44,12 +47,19 @@ class QuizSession(SABISBaseModel):
 
         return response
 
+    def load_question_player(self):
+        URL = "https://sdpsessionplayer.sabis.net/api/quizzes/question-player"
+        response = self.sdp_session._get_request_with_scid(URL)
+        return response
+
+
     @classmethod
     def from_dict(cls, data: dict[str, Any], *args, **kwargs) -> Self:
         """Session payload + one live questions fetch, merged once, built once."""
         obj = super().from_dict(data, *args, **kwargs)
+        question_player = obj.load_question_player()
         loaded = obj.load_questions()       # the only network call
-        return cls.model_validate({**loaded, **data})
+        return cls.model_validate({**loaded, **question_player, **data})
 
     @property
     def exam_interval(self) -> timedelta | None:

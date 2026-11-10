@@ -15,4 +15,4 @@ category = menu.get_categories().get(name__icontains="Exam Doc")
 
 quiz = category.get_quizzes(week).first()
 session = quiz.resume()
-print(session.session_start)
+print(session)
