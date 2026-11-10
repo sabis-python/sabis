@@ -15,4 +15,4 @@ category = menu.get_categories().get(name__icontains="Exam Doc")
 
 quiz = category.get_quizzes(week).first()
 session = quiz.resume()
-print(session.questions.first().content_url)
+print(session.questions.first().image_url_handler(r"/QuestionFiles/192.168.50.18\Kmykolaich\1899169553_edit/1632935103468/Images/Library/image001481254161.png"))

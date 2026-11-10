@@ -66,7 +66,7 @@ class QuizSession(SABISBaseModel):
         """Session payload + one live questions fetch, merged once, built once."""
         obj = super().from_dict(data, *args, **kwargs)
         obj.load_question_player()
-        obj.load_questions()       # the only network call
+        obj.load_questions()
         return obj
 
     @property
