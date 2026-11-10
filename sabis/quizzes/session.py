@@ -35,47 +35,47 @@ class QuizSession(SABISBaseModel):
     is_submitted: bool = wire('IsSubmitted', False)
     has_ended: bool = wire('HasEnded', False)
 
-    def load_questions(self, *args, **kwargs):
-        URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quizQuestions?quizId={}&prepListId=-1&sessionId={}&sessionType=1"
-        URL = URL.format(self.quiz.id, self.id)
+    def load_questions(self):
+        URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quizQuestions?quizId={}&prepListId=-1&sessionId={}&sessionType={}"
+        URL = URL.format(self.quiz.id, self.id, self.session_type)
 
         response = self.sdp_session.get_json(URL)
-
-        if response.get('RemainingTime') == -1:
-            response['DurationDay'], response['DurationHour'], response['DurationMin'] = None, None, None
-            response['RemainingTime'] = None
-
-        if response.get('ElapsedTime') == -1:
-            response['ElapsedTime'] = None
-
         questions = response.get('Questions')
         if questions:
             resultant_questions = [Question.from_dict(question, sdp_session = self.sdp_session, quiz_session = self) for question in questions]
             response['Questions'] = LazyQuerySet(resultant_questions)
         else:
             response['Questions'] = LazyQuerySet([])
-        self.update_with_data(response)
         return response
 
     def load_question_player(self):
         URL = "https://sdpsessionplayer.sabis.net/api/quizzes/question-player"
         response = self.sdp_session.get_json(URL)
-        self.update_with_data(response)
         return response
 
     def load(self):
-        self.load_question_player()
-        self.load_questions()
+        player = self.load_question_player()
+        questions = self.load_questions()
+        return {"player":player, "questions":questions}
+
+    def parse(self, payloads: dict):
+        player, questions = payloads["player"], payloads["questions"]
+
+        questions_copy = questions.copy()
+        if questions_copy.get('RemainingTime') == -1:
+            questions_copy['DurationDay'], questions_copy['DurationHour'], questions_copy['DurationMin'] = None, None, None
+            questions_copy['RemainingTime'] = None
+
+        if questions_copy.get('ElapsedTime') == -1:
+            questions_copy['ElapsedTime'] = None
+
+        return {**player, **questions_copy}
 
     @classmethod
-    def parse(cls, data: dict[str, Any], *args, **kwargs):
-        return super().from_dict(data, *args, **kwargs)
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any], *args, **kwargs) -> Self:
+    def from_dict(cls, data: dict, *args, **kwargs) -> Self:
         """Session payload + one live questions fetch, merged once, built once."""
-        obj = cls.parse(data, *args, **kwargs)
-        obj.load()
+        obj = super().from_dict(data, *args, **kwargs)
+        obj.update_with_data(obj.parse(obj.load()))
         return obj
 
     @property
