@@ -3,8 +3,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 from itertools import filterfalse
-from typing import Any, Literal, Self, get_args, overload
-
+from typing import Any, Literal, Self, get_args, overload, Protocol, runtime_checkable, SupportsIndex
+from collections.abc import Iterator
 from pydantic_core import core_schema
 
 
@@ -269,3 +269,28 @@ class QuerySet[T](list[T]):
 
     def symmetric_difference(self, other: QuerySet):
         return self._get_frozen_set().symmetric_difference(other._get_frozen_set())
+
+@runtime_checkable
+class Loadable(Protocol):
+    """Items a LazyQuerySet may prime on access. load() MUST be idempotent."""
+    def load(self) -> None: ...
+
+class LazyQuerySet[T](QuerySet[T]):
+    """Primes items implementing Loadable on first touch. Opt-in, zero base-class changes."""
+    def __iter__(self) -> Iterator[T]:
+        for item in super().__iter__():
+            if isinstance(item, Loadable):
+                item.load()
+            yield item
+
+    def __getitem__(self, index: int | slice) -> T | Self[T]:
+        item = super().__getitem__(index)
+        if isinstance(index, slice):
+            return item                      # same objects; primed when accessed
+        if isinstance(item, Loadable):
+            item.load()
+        return item
+
+    def pop(self, index: int = -1) -> T:
+        self[index]                          # prime before removal
+        return super().pop(index)

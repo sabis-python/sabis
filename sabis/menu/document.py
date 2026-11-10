@@ -1,22 +1,12 @@
 from __future__ import annotations
 from pathlib import Path
-from typing import Any, Annotated, TYPE_CHECKING
+from typing import Annotated
 
 import shutil
 from pydantic import BeforeValidator, Field, computed_field
 
-from ..oop import NulledDatetime, wire, SABISBaseModel
+from ..oop import NulledDatetime, wire, SABISBaseModel, SDPSessionT, CategoryT
 from ..universal_info import Subject, Week
-
-if TYPE_CHECKING:
-    from ..sdp import SDPSession
-    from .category import Category
-
-    SDPSessionT = SDPSession
-    CategoryT = Category
-else:
-    SDPSessionT = Any
-    CategoryT = Any
 
 UNITS = {
     "K": 1024,

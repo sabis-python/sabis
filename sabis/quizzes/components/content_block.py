@@ -1,23 +1,15 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any
 
 from .component import Component
 from ..decode_utils import clean_text
 from ..markdown_converter import convert_html_to_markdown
-
-if TYPE_CHECKING:
-    from ..quiz_info import Quiz
-
-    QuizT = Quiz
-else:
-    QuizT = Any
-
+from ...oop import QuestionT
 
 class ContentBlockComponent(Component):
     content: list[str] = []
 
     @classmethod
-    def from_dict(cls, data: dict, parent_question: QuizT):
+    def from_dict(cls, data: dict, parent_question: QuestionT):
         obj = super().from_dict(data, parent_question=parent_question)
         for content in obj.P_Content:
             obj.content.append(f'<div id="{content['id']}">{clean_text(content['Content'])}</div>')

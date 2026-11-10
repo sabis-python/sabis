@@ -1,20 +1,8 @@
 from __future__ import annotations
-
-from typing import TYPE_CHECKING
 from pydantic import Field
-from typing_extensions import Any
 
-from ..oop import QuerySet, wire, SABISBaseModel
-from .category import Category, CATEGORIES
-from .document import Document
-from ..quizzes import Quiz
-
-if TYPE_CHECKING:
-    from ..sdp import SDPSession
-
-    SDPSessionT = SDPSession
-else:
-    SDPSessionT = Any
+from ..oop import QuerySet, wire, SABISBaseModel, SDPSessionT
+from .category import Category
 
 class Menu(SABISBaseModel):
     id: int = wire("MenuItemId")
@@ -40,7 +28,7 @@ class Menu(SABISBaseModel):
         CAT_URL = f"https://sdpres.sabis.net/api/document?menuId={self.id}"
 
         categories = []
-        categories_json = self.sdp_session._get_request_with_scid(CAT_URL)
+        categories_json = self.sdp_session.get_json(CAT_URL)
         for category in categories_json:
             categories.append(Category.from_dict(category, sdp_session = self.sdp_session, parent_menu = self))
 

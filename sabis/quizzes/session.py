@@ -1,20 +1,9 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Self
 
-from ..oop import QuerySet, wire, SABISBaseModel
+from ..oop import LazyQuerySet, wire, SABISBaseModel, SDPSessionT, QuizT
 from .question import Question
 from pydantic import Field
 from datetime import datetime, timedelta
-
-if TYPE_CHECKING:
-    from ..sdp import SDPSession
-    from .quiz_info import Quiz
-
-    SDPSessionT = SDPSession
-    QuizT = Quiz
-else:
-    SDPSessionT = Any
-    QuizT = Any
 
 class QuizSession(SABISBaseModel):
     id: str = wire("SessionId")
@@ -30,7 +19,7 @@ class QuizSession(SABISBaseModel):
     initial_elapsed_time: float|None = wire('ElapsedTime', None)
     initial_datetime: datetime = Field(default_factory=datetime.now)
 
-    questions: QuerySet[Question] = wire('Questions', [])
+    questions: LazyQuerySet[Question] = wire('Questions', [])
     current_question_index: int = wire('CurrentQuestionPosition', 0)
 
     total_exam_days: int|None = wire('DurationDay', None)
@@ -62,9 +51,9 @@ class QuizSession(SABISBaseModel):
         questions = response.get('Questions')
         if questions:
             resultant_questions = [Question.from_dict(question, sdp_session = self.sdp_session, quiz_session = self) for question in questions]
-            response['Questions'] = QuerySet(resultant_questions)
+            response['Questions'] = LazyQuerySet(resultant_questions)
         else:
-            response['Questions'] = QuerySet([])
+            response['Questions'] = LazyQuerySet([])
         self.update_with_data(response)
         return response
 
@@ -134,7 +123,7 @@ class QuizSession(SABISBaseModel):
         """Gives time passed from the exam's start."""# window elapsed, clamped
         if self.exam_start is None:
             return None
-        now = min(datetime.now(), self.exam_end)
+        now = min(datetime.now(), self.exam_end) if self.exam_end else datetime.now()
         return now - self.exam_start
 
     @property

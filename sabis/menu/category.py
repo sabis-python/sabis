@@ -1,22 +1,10 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any
-
 from pydantic import Field
 
-from ..oop import QuerySet, wire, SABISBaseModel
+from ..oop import QuerySet, wire, SABISBaseModel, SDPSessionT, MenuT
 from ..universal_info import Subject, Week
 from ..quizzes import Quiz, QuizSession
 from .document import Document
-
-if TYPE_CHECKING:
-    from .menu import Menu
-    from ..sdp import SDPSession
-
-    SDPSessionT = SDPSession
-    MenuT = Menu
-else:
-    SDPSessionT = Any
-    MenuT = Any
 
 class Category(SABISBaseModel):
     id: int = wire("CategoryId")

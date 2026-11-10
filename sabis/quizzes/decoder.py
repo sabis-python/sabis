@@ -3,7 +3,7 @@ import json
 
 from bs4 import BeautifulSoup
 from dataclasses import dataclass
-from ..oop import QuerySet
+from ..oop import QuerySet, QuestionT
 from enum import StrEnum
 from .components import component_factory, Component
 from .decode_utils import clean_text
@@ -67,7 +67,7 @@ def decode_versions_xml(content: bytes) -> tuple[str, int, QuerySet[Version]]:
         ))
     return (description,question_type, QuerySet(versions))
 
-def decode_content_xml(content: bytes, parent_question: Question) -> QuerySet[Component]:
+def decode_content_xml(content: bytes, parent_question: QuestionT) -> QuerySet[Component]:
     text = content.decode()
     soup = BeautifulSoup(text, features = 'xml')
 

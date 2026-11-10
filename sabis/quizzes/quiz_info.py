@@ -2,19 +2,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from pydantic import Field, SkipValidation, model_validator
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import Annotated
 
-from ..oop import QuerySet, wire, NulledDatetime, SABISBaseModel
+from ..oop import QuerySet, wire, NulledDatetime, SABISBaseModel, CategoryT
 from ..universal_info import Subject, Week
 from ..exceptions import QuizPermissionError
 from .session import QuizSession
-
-if TYPE_CHECKING:
-    from ..menu import Category
-
-    CategoryT = Category
-else:
-    CategoryT = Any
 
 class Section(SABISBaseModel):
     code: str = wire('SectionNumber')

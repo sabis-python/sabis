@@ -1,15 +1,5 @@
-from typing import TYPE_CHECKING, Any
-
-from ...oop import SABISBaseModel, wire
+from ...oop import SABISBaseModel, wire, QuestionT
 from pydantic import Field
-
-if TYPE_CHECKING:
-    from ..question import Question
-
-    QuestionT = Question
-else:
-    QuestionT = Any
-
 
 class Component(SABISBaseModel):
     parent_question: QuestionT = Field(repr = False)
