@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
@@ -8,22 +8,32 @@ from ..universal_info import Subject, Week
 from ..quizzes import Quiz, QuizSession
 from .document import Document
 
+if TYPE_CHECKING:
+    from .menu import Menu
+    from ..sdp import SDPSession
+
+    SDPSessionT = SDPSession
+    MenuT = Menu
+else:
+    SDPSessionT = Any
+    MenuT = Any
+
 class Category(SABISBaseModel):
     id: int = wire("CategoryId")
     name: str = wire("CategoryDescription")
-    sdp_session: Any = Field(repr=False, exclude=True)
-    parent_menu: Menu = Field(repr=False, exclude=True)
+    sdp_session: SDPSessionT = Field(repr=False, exclude=True)
+    parent_menu: MenuT = Field(repr=False, exclude=True)
 
     @classmethod
-    def from_dict(cls, data: dict, sdp_session: Any, parent_menu: Menu) -> "Category":
-        subtype, is_document_supporting = CATEGORY_TABLE.get(data["CategoryId"], cls)   # unknown id -> base class, degrades gracefully
+    def from_dict(cls, data: dict, sdp_session: SDPSessionT, parent_menu: MenuT) -> Category:
+        subtype, is_document_supporting = CATEGORY_TABLE.get(data["CategoryId"], cls) # unknown id -> base class, degrades gracefully
         return subtype(**data, sdp_session=sdp_session, parent_menu=parent_menu)
 
     def get_documents(self) -> QuerySet[Document]:
         DOC_URL = "https://sdpres.sabis.net/api/download/getdownloads/-1/{}?term=-1&categoryId={}&accountId={}&menuId={}"
         DOC_URL = DOC_URL.format(self.id, self.id, self.sdp_session.sdp_data.identifier.account_id, self.parent_menu.id)
 
-        documents_json = self.sdp_session._get_request_with_scid(DOC_URL)
+        documents_json = self.sdp_session.get_json(DOC_URL)
 
         documents = []
         for document in documents_json:
@@ -40,7 +50,7 @@ class Category(SABISBaseModel):
         return False
 
     def _get_any_quiz_url(self, URL: str) -> QuerySet[Quiz]:
-        quiz_json = self.sdp_session._get_request_with_scid(URL)
+        quiz_json = self.sdp_session.get_json(URL)
 
         quizzes = []
         for subjected_quizzes in quiz_json:
@@ -57,7 +67,7 @@ class Category(SABISBaseModel):
         return QuerySet(quizzes)
 
     def get_quizzes(self, weeks: list[Week]|QuerySet[Week]|Week|None = None) -> QuerySet[Quiz]:
-        raise NotImplemented("To be overriden.")
+        raise NotImplementedError("To be overriden.")
 
 class ExamDocQuizCategory(Category):
     @property
@@ -91,7 +101,7 @@ class ExamDocQuizCategory(Category):
         URL = "https://sdpres.sabis.net/api/onlineQuiz/canAttemptAMSQuiz?accountId={}&quizId={}"
         URL = URL.format(self.sdp_session.sdp_data.identifier.account_id, quiz.id)
 
-        session_data = self.sdp_session._get_request_with_scid(URL)[0]
+        session_data = self.sdp_session.get_json(URL)[0]
         quiz_id = session_data.get('SessionQuizId')
         return (quiz_id != "BC3djp%2F56bY%3D", quiz_id)
 
@@ -101,7 +111,7 @@ class ExamDocQuizCategory(Category):
             raise ValueError("Failed to start")
 
         START_URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quizSession?"
-        response = self.sdp_session._post_request_with_scid(
+        response = self.sdp_session.post_json(
             START_URL,
             json = {
                 "quizId":quiz.id,
@@ -121,14 +131,14 @@ class ExamDocQuizCategory(Category):
         if not attemptable:
             raise ValueError("Failed to resume")
 
-        is_locked = self.sdp_session._get_request_with_scid(
+        is_locked = self.sdp_session.get_json(
             f"https://sdpsessionplayer.sabis.net/api/quizzes/session-lock-status?quizId={quiz.id}"
         )
 
         if is_locked:
             raise ValueError("Failed to resume: Locked!")
 
-        is_time_finished = self.sdp_session._post_request_with_scid(
+        is_time_finished = self.sdp_session.post_json(
             "https://sdpsessionplayer.sabis.net/api/quizzes/sessions/is-time-passed",
             params = {
                 "quizId":quiz.id,

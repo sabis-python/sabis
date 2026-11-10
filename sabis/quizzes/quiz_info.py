@@ -2,12 +2,19 @@ from __future__ import annotations
 
 from datetime import datetime
 from pydantic import Field, SkipValidation, model_validator
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 from ..oop import QuerySet, wire, NulledDatetime, SABISBaseModel
 from ..universal_info import Subject, Week
 from ..exceptions import QuizPermissionError
 from .session import QuizSession
+
+if TYPE_CHECKING:
+    from ..menu import Category
+
+    CategoryT = Category
+else:
+    CategoryT = Any
 
 class Section(SABISBaseModel):
     code: str = wire('SectionNumber')
@@ -52,7 +59,7 @@ class Quiz(SABISBaseModel):
     quiz_books: QuerySet[QuizBook] = wire('QuizBooks')
 
     subject: Subject = wire('Subject')
-    parent_category: Category = wire('Category')
+    parent_category: CategoryT = wire('Category')
     week: Week|None = wire('Week')
 
     session_quiz_id: str|None = wire('SessionQuizId', None)
@@ -64,7 +71,7 @@ class Quiz(SABISBaseModel):
 
 
     @classmethod
-    def from_dict(cls, data: dict, subject: Subject, category: Category):
+    def from_dict(cls, data: dict, subject: Subject, category: CategoryT):
         data_copy = data.copy()
 
         details = data_copy.pop('TermsDetails')

@@ -1,12 +1,22 @@
 from __future__ import annotations
 from pathlib import Path
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 from urllib.parse import urlparse, urljoin
 
 from ..oop import wire, SABISBaseModel, NulledDatetime, QuerySet
 from pydantic import Field
 from .decoder import decode_versions_xml, Version, decode_content_xml
 from .components import Component
+
+if TYPE_CHECKING:
+    from .quiz_info import Quiz
+    from ..sdp import SDPSession
+
+    QuizT = Quiz|None
+    SDPSessionT = SDPSession|None
+else:
+    QuizT = Any
+    SDPSessionT = Any
 
 class Question(SABISBaseModel):
     number: str = wire('QuestionNumber')
@@ -20,8 +30,8 @@ class Question(SABISBaseModel):
     supporting_languages: str = wire('SupportingLanguages')
     path_extension: str = wire('QuestionPathExtension')
 
-    sdp_session: Any = Field(repr = False, default = None)
-    quiz_session: Any = Field(repr = False, default = None)
+    sdp_session: SDPSessionT = Field(repr = False, default = None)
+    quiz_session: QuizT = Field(repr = False, default = None)
 
     url_root_path: str|None = wire('QuestionRootPath', None)
     content_path: str|None = wire('VersionContentPath', None)
@@ -49,16 +59,23 @@ class Question(SABISBaseModel):
             "supportingLanguages": self.supporting_languages,
         }
 
-        response = self.sdp_session._get_request_with_scid(URL, params = params)
+        response = self.sdp_session.get_json(URL, params = params)
         self.update_with_data(response)
         return response
+
+    def load(self) -> None:
+        self.get_file_paths()
+        self.get_current_version()#
+
+    @classmethod
+    def parse(cls, data: dict[str, Any], **kwargs) -> Self:
+        return super().from_dict(data, **kwargs)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], **kwargs) -> Self:
         """Session payload + one live questions fetch, merged once, built once."""
-        obj = super().from_dict(data, **kwargs)
-        obj.get_file_paths()
-        obj.get_current_version()# the only network call
+        obj = cls.parse(data, **kwargs)
+        obj.load()
         return obj
 
     @property

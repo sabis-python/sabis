@@ -1,12 +1,22 @@
 from __future__ import annotations
 from pathlib import Path
-from typing import Any, Annotated
+from typing import Any, Annotated, TYPE_CHECKING
 
 import shutil
 from pydantic import BeforeValidator, Field, computed_field
 
 from ..oop import NulledDatetime, wire, SABISBaseModel
 from ..universal_info import Subject, Week
+
+if TYPE_CHECKING:
+    from ..sdp import SDPSession
+    from .category import Category
+
+    SDPSessionT = SDPSession
+    CategoryT = Category
+else:
+    SDPSessionT = Any
+    CategoryT = Any
 
 UNITS = {
     "K": 1024,
@@ -25,8 +35,8 @@ class Document(SABISBaseModel):
     week: Week = wire("TermWeek")
     subject: Annotated[Subject | None, BeforeValidator(Subject.from_document_dict)] = wire("SubSubject", None)
     upload_date: NulledDatetime = wire("UploadedDate", None)
-    sdp_session: Any = Field(repr=False, exclude=True)
-    parent_category: Category | None = Field(None, repr=False, exclude=True)
+    sdp_session: SDPSessionT = Field(repr=False, exclude=True)
+    parent_category: CategoryT | None = Field(None, repr=False, exclude=True)
 
     @computed_field
     def size(self) -> int:

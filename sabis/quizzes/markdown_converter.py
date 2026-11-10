@@ -105,31 +105,30 @@ def convert_html_to_markdown(html, handle_image = lambda src, *args: src, isInit
                 thead = child.find('thead')
                 random_tr = child.find('tr')
                 if not random_tr:
-                    markdown_parts.append(f'{inner_markdown}')
+                    markdown_parts.append(f'{inner_markdown.strip()}')
                     continue
                 cells_in_row = len(random_tr.find_all('td'))
 
                 seperator = '| ----' * cells_in_row + '|'
-                if not thead:
-                    header = '| ' * cells_in_row + '|'
+                header = '' if thead else '| ' * cells_in_row + '|'
 
-                markdown_parts.append(f'{header}\n{seperator}\n{inner_markdown}')
+                markdown_parts.append(f'{header}\n{seperator}\n{inner_markdown.strip()}')
 
             elif tag_name == 'thead':
                 random_tr = child.find('tr')
                 if not random_tr:
-                    markdown_parts.append(f'{inner_markdown}')
+                    markdown_parts.append(f'{inner_markdown.strip()}')
                     continue
                 cells_in_row = len(random_tr.find_all('td'))
                 seperator = '| ---- ' * cells_in_row + '|'
-                markdown_parts.append(f'{inner_markdown}\n{seperator}\n')
+                markdown_parts.append(f'{inner_markdown.strip()}{seperator}\n')
 
             elif tag_name == 'tbody':
-                markdown_parts.append(f'{inner_markdown}')
+                markdown_parts.append(f'{inner_markdown.strip()}')
             elif tag_name in ['tr', 'th']:
-                markdown_parts.append(f'{inner_markdown}|\n')
+                markdown_parts.append(f'{inner_markdown.strip()}|')
             elif tag_name == 'td':
-               markdown_parts.append(f'|{inner_markdown}')
+               markdown_parts.append(f'|{inner_markdown.strip()}')
 
             else:
                 print('Unhandled tag', tag_name)

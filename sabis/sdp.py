@@ -58,7 +58,7 @@ class SDPSession:
         ).json())
 
     @require_auth(require_data = True)
-    def _get_request_with_scid(self, url, *args, **kwargs):
+    def get_json(self, url, *args, **kwargs):
         return self.session.get(
             url,
             *args,
@@ -70,7 +70,7 @@ class SDPSession:
         ).json()
 
     @require_auth(require_data = True)
-    def _post_request_with_scid(self, url, *args, **kwargs):
+    def post_json(self, url, *args, **kwargs):
         return self.session.post(
             url,
             *args,
@@ -82,7 +82,7 @@ class SDPSession:
         ).json()
 
     def get_current_academic_year(self):
-        return self._get_request_with_scid("https://sdpres.sabis.net/api/school/currentprevacadyear")[0]
+        return self.get_json("https://sdpres.sabis.net/api/school/currentprevacadyear")[0]
 
     def _handle_subitem(self, menu_item):
         subitems = []
@@ -97,7 +97,7 @@ class SDPSession:
         MENU_URL = "https://sdpres.sabis.net/api/module/menuItems?accountId={}&selectedAccountId={}&savedAccountId=true"
         MENU_URL = MENU_URL.format(self.sdp_data.identifier.account_id, self.sdp_data.identifier.account_id)
 
-        menu_items = self._get_request_with_scid(MENU_URL)
+        menu_items = self.get_json(MENU_URL)
 
         self.menus = []
         for menu_item in menu_items:
@@ -158,13 +158,13 @@ class SDPSession:
         current_time = datetime.now().isoformat('T', 'milliseconds')
         TERMS_URL = f"https://sdpres.sabis.net/api/school/terms?day={current_time}&includeCurrentWeek=true"
 
-        response = self._get_request_with_scid(TERMS_URL)
+        response = self.get_json(TERMS_URL)
         return Week.from_dict(response.get('CurrentWeek'))
 
     @require_auth(require_data=True)
     def get_all_weeks(self, term_number: int = 1):
         TERMS_URL = f"https://sdpres.sabis.net/api/school/allweeksperterms?schoolId={self.sdp_data.school.id}&selectedTerms={term_number}"
 
-        response = self._get_request_with_scid(TERMS_URL)
+        response = self.get_json(TERMS_URL)
 
         return QuerySet([Week.from_dict(week) for week in response])

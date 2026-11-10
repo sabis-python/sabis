@@ -1,12 +1,20 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING
 from pydantic import Field
+from typing_extensions import Any
 
 from ..oop import QuerySet, wire, SABISBaseModel
 from .category import Category, CATEGORIES
 from .document import Document
 from ..quizzes import Quiz
+
+if TYPE_CHECKING:
+    from ..sdp import SDPSession
+
+    SDPSessionT = SDPSession
+else:
+    SDPSessionT = Any
 
 class Menu(SABISBaseModel):
     id: int = wire("MenuItemId")
@@ -14,10 +22,10 @@ class Menu(SABISBaseModel):
     url: str = wire("ComponentURL")
     is_active: bool = wire("IsActive")
     # SDPSession; typed Any to avoid a circular import (same as the original file)
-    sdp_session: Any = Field(repr=False, exclude=True)
+    sdp_session: SDPSessionT = Field(repr=False, exclude=True)
 
     @classmethod
-    def from_dict(cls, data: dict, session: Any) -> Menu:
+    def from_dict(cls, data: dict, session: SDPSessionT) -> Menu:
         data_copy = dict(data)
         inner = dict(data_copy.pop("Item") or {})
 
@@ -37,7 +45,3 @@ class Menu(SABISBaseModel):
             categories.append(Category.from_dict(category, sdp_session = self.sdp_session, parent_menu = self))
 
         return QuerySet(categories)
-for category in CATEGORIES:
-    category.model_rebuild()
-Quiz.model_rebuild()
-Document.model_rebuild()
