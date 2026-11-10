@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Any, Self
 
 from ..oop import QuerySet, wire, SABISBaseModel
+from .question import Question
 from pydantic import Field
 from datetime import datetime, timedelta
 
@@ -19,7 +20,7 @@ class QuizSession(SABISBaseModel):
     initial_elapsed_time: float|None = wire('ElapsedTime', None)
     initial_datetime: datetime = Field(default_factory=datetime.now)
 
-    questions: QuerySet = wire('Questions', [])
+    questions: QuerySet[Question] = wire('Questions', [])
     current_question_index: int = wire('CurrentQuestionPosition', 0)
 
     total_exam_days: int|None = wire('DurationDay', None)
@@ -30,9 +31,9 @@ class QuizSession(SABISBaseModel):
     session_status: int = wire('SessionStatus', 1)
     access_key: str|None = wire('SessionAccessKey', None)
 
-    question_answer_key: str|None = wire('QuestionsAccessKey', None)
+    question_access_key: str|None = wire('QuestionsAccessKey', None)
 
-    def load_questions(self):
+    def load_questions(self, *args, **kwargs):
         URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quizQuestions?quizId={}&prepListId=-1&sessionId={}&sessionType=1"
         URL = URL.format(self.quiz.id, self.id)
 
@@ -45,21 +46,28 @@ class QuizSession(SABISBaseModel):
         if response.get('ElapsedTime') == -1:
             response['ElapsedTime'] = None
 
+        questions = response.get('Questions')
+        if questions:
+            resultant_questions = [Question.from_dict(question, sdp_session = self.sdp_session, quiz_session = self) for question in questions]
+            response['Questions'] = QuerySet(resultant_questions)
+        else:
+            response['Questions'] = QuerySet([])
+        self.update_with_data(response)
         return response
 
     def load_question_player(self):
         URL = "https://sdpsessionplayer.sabis.net/api/quizzes/question-player"
         response = self.sdp_session._get_request_with_scid(URL)
+        self.update_with_data(response)
         return response
-
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], *args, **kwargs) -> Self:
         """Session payload + one live questions fetch, merged once, built once."""
         obj = super().from_dict(data, *args, **kwargs)
-        question_player = obj.load_question_player()
-        loaded = obj.load_questions()       # the only network call
-        return cls.model_validate({**loaded, **question_player, **data})
+        obj.load_question_player()
+        obj.load_questions()       # the only network call
+        return obj
 
     @property
     def exam_interval(self) -> timedelta | None:
