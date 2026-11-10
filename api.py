@@ -15,4 +15,7 @@ category = menu.get_categories().get(name__icontains="Exam Doc")
 quiz = category.get_quizzes(week).first()
 session = quiz.resume()
 
-print(session.questions.get(number="1899169553").get_components().first().to_html())
+for question in session.questions:
+    for component in question.get_components():
+        if "to_markdown" in component.__dir__():
+            print(component.to_markdown())

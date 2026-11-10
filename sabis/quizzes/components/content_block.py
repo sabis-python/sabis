@@ -1,6 +1,7 @@
 from __future__ import annotations
 from .component import Component
 from ..decode_utils import clean_text
+from ..markdown_converter import convert_html_to_markdown
 
 class ContentBlockComponent(Component):
     content: list[str] = []
@@ -14,3 +15,6 @@ class ContentBlockComponent(Component):
 
     def to_html(self):
         return ''.join(self.content)
+
+    def to_markdown(self):
+        return convert_html_to_markdown(self.to_html(), self.parent_question.image_url_handler)

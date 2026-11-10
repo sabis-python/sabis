@@ -5,7 +5,7 @@ from bs4 import BeautifulSoup
 from dataclasses import dataclass
 from ..oop import QuerySet
 from enum import StrEnum
-from .components import component_factory
+from .components import component_factory, Component
 from .decode_utils import clean_text
 
 class Direction(StrEnum):

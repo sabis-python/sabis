@@ -6,6 +6,7 @@ from urllib.parse import urlparse, urljoin
 from ..oop import wire, SABISBaseModel, NulledDatetime, QuerySet
 from pydantic import Field
 from .decoder import decode_versions_xml, Version, decode_content_xml
+from .components import Component
 
 class Question(SABISBaseModel):
     number: str = wire('QuestionNumber')
@@ -85,7 +86,7 @@ class Question(SABISBaseModel):
 
         return {"description": description, "type": type, "versions": versions}
 
-    def get_components(self):
+    def get_components(self) -> QuerySet[Component]:
         content = self.sdp_session.session.get(self.content_url).content
         self.components = decode_content_xml(content, self)
         return self.components
