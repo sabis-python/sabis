@@ -5,6 +5,7 @@ from urllib.parse import urlparse, urljoin
 
 from ..oop import wire, SABISBaseModel, NulledDatetime, QuerySet
 from pydantic import Field
+from .decoder import decode_versions_xml, Version, decode_content_xml
 
 class Question(SABISBaseModel):
     number: str = wire('QuestionNumber')
@@ -23,6 +24,11 @@ class Question(SABISBaseModel):
 
     url_root_path: str|None = wire('QuestionRootPath', None)
     content_path: str|None = wire('VersionContentPath', None)
+
+    description: str|None = None
+    type: int|None = None
+    versions: QuerySet[Version]|None = None
+    components: QuerySet|None = None
 
     def get_file_paths(self):
         URL = "https://sdpsessionplayer.sabis.net/api/quizzes/filePath"
@@ -43,14 +49,16 @@ class Question(SABISBaseModel):
         }
 
         response = self.sdp_session._get_request_with_scid(URL, params = params)
+        self.update_with_data(response)
         return response
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], **kwargs) -> Self:
         """Session payload + one live questions fetch, merged once, built once."""
         obj = super().from_dict(data, **kwargs)
-        file_path = obj.get_file_paths()   # the only network call
-        return cls.model_validate({**file_path, **data, **kwargs})
+        obj.get_file_paths()
+        obj.get_current_version()# the only network call
+        return obj
 
     @property
     def content_url(self) -> str:
@@ -67,3 +75,23 @@ class Question(SABISBaseModel):
         parsed_input_url = Path(urlparse(url.replace('\\', '/')).path)
         image_path = str(Path('Images/Library') / parsed_input_url.name)
         return urljoin(self.content_url, image_path) + f'?{self.quiz_session.question_access_key}'
+
+    def get_metadata(self):
+        content = self.sdp_session.session.get(self.settings_url).content
+        description, type, versions = decode_versions_xml(content)
+        self.description = description
+        self.type = type
+        self.versions = versions
+
+        return {"description": description, "type": type, "versions": versions}
+
+    def get_components(self):
+        content = self.sdp_session.session.get(self.content_url).content
+        self.components = decode_content_xml(content, self)
+        return self.components
+
+    def get_current_version(self):
+        if not self.versions:
+            self.get_metadata()
+
+        return self.versions.get(number = self.version)

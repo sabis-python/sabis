@@ -12,7 +12,7 @@ week = sdp.get_all_weeks().get(week_number = 11)
 
 menu = sdp.get_menu_items().get(name__icontains="Exam Prep")
 category = menu.get_categories().get(name__icontains="Exam Doc")
-
 quiz = category.get_quizzes(week).first()
 session = quiz.resume()
-print(session.questions.first().image_url_handler(r"/QuestionFiles/192.168.50.18\Kmykolaich\1899169553_edit/1632935103468/Images/Library/image001481254161.png"))
+
+print(session.questions.get(number="1899169553").get_components().first().to_html())

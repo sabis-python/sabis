@@ -6,7 +6,7 @@ from pydantic import Field, ValidatorFunctionWrapHandler, WrapValidator, ConfigD
 from pydantic.fields import FieldInfo
 
 _NULL_DATE = "0001-01-01T00:00:00"
-CONFIG_DICT = ConfigDict(extra="allow", populate_by_name=True, coerce_numbers_to_str=True) # tolerate numeric StudentNumber etc.)
+CONFIG_DICT = ConfigDict(extra="allow", extra_repr=False, populate_by_name=True, coerce_numbers_to_str=True) # tolerate numeric StudentNumber etc.)
 
 class SABISBaseModel(BaseModel):
     """Shared config + generic context-injecting from_dict."""
