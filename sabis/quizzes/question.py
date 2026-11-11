@@ -28,7 +28,7 @@ class Question(SABISBaseModel):
     description: str|None = None
     type: int|None = None
     versions: QuerySet[Version]|None = None
-    components: QuerySet|None = None
+    components: QuerySet[Component]|None = None
 
     _loaded: bool = False
 
@@ -70,12 +70,8 @@ class Question(SABISBaseModel):
     def settings_url(self) -> str:
         return f'{self.url_root_path}/VersionSettings.xml?{self.quiz_session.question_access_key}'
 
-    def image_url_handler(self, url: str) -> str:
-        if url.startswith('data'):
-            return url
-
-        parsed_input_url = Path(urlparse(url.replace('\\', '/')).path)
-        image_path = str(Path('Images/Library') / parsed_input_url.name)
+    def image_url_handler(self, name: str) -> str:
+        image_path = str(Path('Images/Library') / name)
         return urljoin(self.content_url, image_path) + f'?{self.quiz_session.question_access_key}'
 
     def get_metadata(self):
@@ -91,6 +87,29 @@ class Question(SABISBaseModel):
         content = self.sdp_session.session.get(self.content_url).content
         self.components = decode_content_xml(content, self)
         return self.components
+
+    def to_markdown(self, show_answer_key: bool = True) -> str:
+        if not self.components:
+            self.get_components()
+
+        markdown = ''
+        for component in self.components:
+            if component.supports_values:
+                markdown += component.to_markdown(show_answer_key)
+
+        return markdown
+
+    def to_html(self, show_answer_key: bool = True) -> str:
+        if not self.components:
+            self.get_components()
+
+        markdown = ''
+        for component in self.components:
+            if component.supports_values:
+                markdown += component.to_html(show_answer_key)
+
+        return markdown
+
 
     def get_current_version(self):
         if not self.versions:

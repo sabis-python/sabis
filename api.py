@@ -16,6 +16,5 @@ quiz = category.get_quizzes(week).first()
 session = quiz.resume()
 
 for question in session.questions:
-    for component in question.get_components():
-        if "to_markdown" in component.__dir__():
-            print(component.to_markdown())
+    print(question.to_markdown())
+    print('=======================================================================')

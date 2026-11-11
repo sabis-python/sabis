@@ -2,21 +2,17 @@ from __future__ import annotations
 
 from .component import Component
 from ..decode_utils import clean_text
-from ..markdown_converter import convert_html_to_markdown
-from ...oop import QuestionT
 
 class ContentBlockComponent(Component):
     content: list[str] = []
 
-    @classmethod
-    def from_dict(cls, data: dict, parent_question: QuestionT):
-        obj = super().from_dict(data, parent_question=parent_question)
-        for content in obj.P_Content:
-            obj.content.append(f'<div id="{content['id']}">{clean_text(content['Content'])}</div>')
-        return obj
+    @property
+    def supports_values(self):
+        return True
+
+    def parse(self):
+        for content in self.P_Content:
+            self.content.append(f'<div id="{content['id']}">{clean_text(content['Content'])}</div>')
 
     def to_html(self):
         return ''.join(self.content)
-
-    def to_markdown(self):
-        return convert_html_to_markdown(self.to_html(), self.parent_question.image_url_handler)

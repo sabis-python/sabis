@@ -31,7 +31,7 @@ def require_auth(func=None, *, require_data: bool = False):
 class SDPSession:
     def __init__(self):
         self.is_logged_in = False
-        self.menus: list[Menu] = []
+        self.menus: QuerySet[Menu] = QuerySet([])
         self.sdp_data: SDPLaterData|None = None
 
     def login(self, username: str,  password: str):
@@ -99,17 +99,17 @@ class SDPSession:
 
         menu_items = self.get_json(MENU_URL)
 
-        self.menus = []
+        menus = []
         for menu_item in menu_items:
             if menu_item.get('SubItems', None) is not None:
                 subitems = self._handle_subitem(menu_item)
-                self.menus += subitems
+                menus += subitems
             else:
-                self.menus.append(
+                menus.append(
                     Menu.from_dict(data = menu_item, session = self)
                 )
 
-        return QuerySet(self.menus)
+        return QuerySet(menus)
 
     @require_auth
     def save_cookies(self, path: str|Path):

@@ -6,7 +6,7 @@ from pydantic import Field, ValidatorFunctionWrapHandler, WrapValidator, ConfigD
 from pydantic.fields import FieldInfo
 
 _NULL_DATE = "0001-01-01T00:00:00"
-CONFIG_DICT = ConfigDict(extra="allow", extra_repr=False, populate_by_name=True, coerce_numbers_to_str=True) # tolerate numeric StudentNumber etc.)
+CONFIG_DICT = ConfigDict(extra="allow", populate_by_name=True, coerce_numbers_to_str=True) # tolerate numeric StudentNumber etc.)
 
 class SABISBaseModel(BaseModel):
     """Shared config + generic context-injecting from_dict."""
@@ -31,6 +31,22 @@ class SABISBaseModel(BaseModel):
             field_name, field = self.get_by_field(data_name)
             if field:
                 setattr(self, field_name, value)
+            else:
+                setattr(self, data_name, value)
+
+    def extra_keys(self) -> dict[str, Any]:
+        """Unmapped wire fields retained by extra='allow'."""
+        return dict(self.__pydantic_extra__ or {})
+
+    def get_extra(self, key: str, default: Any = None) -> Any:
+        return (self.__pydantic_extra__ or {}).get(key, default)
+
+    def __repr__(self) -> str:
+        base = super().__repr__()
+        n = len(self.__pydantic_extra__ or {})
+        return f"{base[:-1]} +{n} extras)" if n else base
+
+
 
 def wire(name: str, default: Any = PydanticUndefined) -> Any:
     """Field whose validation and serialization key are the same wire key."""

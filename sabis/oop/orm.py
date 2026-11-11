@@ -114,7 +114,8 @@ class QuerySet[T](list[T]):
     def __repr__(self) -> str:
         if not self:
             return '<QuerySet (empty)>'
-        return f'<QuerySet [{self[0].__class__.__name__}] x{len(self)}>'
+        first = list.__getitem__(self, 0)
+        return f'<QuerySet [{first.__class__.__name__}] x{len(self)}>'
 
     def __add__(self, other: Iterable[T]) -> Self:
         if not isinstance(other, Iterable):

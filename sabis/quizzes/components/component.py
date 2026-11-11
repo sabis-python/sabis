@@ -1,4 +1,5 @@
 from ...oop import SABISBaseModel, wire, QuestionT
+from ..markdown_converter import ImageHandler, convert_html_to_markdown
 from pydantic import Field
 
 class Component(SABISBaseModel):
@@ -7,6 +8,30 @@ class Component(SABISBaseModel):
     html_id: str = wire('P_ID')
     type_name: str = wire('P_Type')
     type_id: int = wire('P_TypeId')
+    images_dictionary: dict[str, str] = wire('imagesDictionary')
 
-    def convert_to_html(self):
+    @property
+    def supports_values(self):
+        return False
+
+    def to_html(self):
         raise NotImplementedError("To be implemented")
+
+    @classmethod
+    def from_dict(cls, data: dict, parent_question: QuestionT):
+        obj = super().from_dict(data, parent_question=parent_question)
+        obj.parse()
+        return obj
+
+    def parse(self):
+        pass
+
+    @property
+    def markdown_image_handler(self):
+        return ImageHandler(
+            url_handler = self.parent_question.image_url_handler,
+            image_component_dictionary = self.images_dictionary
+        )
+
+    def to_markdown(self, show_answer_key: bool = True):
+        return convert_html_to_markdown(self.to_html(), self.markdown_image_handler)

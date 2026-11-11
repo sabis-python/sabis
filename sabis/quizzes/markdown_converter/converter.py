@@ -1,5 +1,7 @@
 from bs4 import BeautifulSoup, NavigableString, Tag, Comment
 
+from .handler import ImageHandler
+
 WRAPPER_TABLE = {
     'div': ('', '', '\n\n'),
     'p': ('', '', '\n\n'),
@@ -43,7 +45,7 @@ def detect_special_css(style: str):
 
     return start_wrapper + bi_wrapper, bi_wrapper + end_wrapper
 
-def convert_html_to_markdown(html, handle_image = lambda src, *args: src, isInitial = True) -> str:
+def convert_html_to_markdown(html, handle_image: ImageHandler, isInitial = True) -> str:
     if html == "":
         return ""
     elif isInitial:
@@ -88,8 +90,9 @@ def convert_html_to_markdown(html, handle_image = lambda src, *args: src, isInit
             elif tag_name in ['o:p', 'style', 'script', 'meta']:
                 pass
             elif tag_name == "img":
-                width, height = (child.get('width'), child.get('height'))
-                alt, src = child.get('alt', ""), handle_image(child.get('src'))
+                width, height = (child.get('width', None), child.get('height', None))
+
+                alt, src = child.get('alt', ""), handle_image.handle_image(str(child.get('src')), width, height)
                 markdown_parts.append(f'![{alt}]({src})')
             elif tag_name == 'span':
                 classes = child.get('class', [])
@@ -105,14 +108,14 @@ def convert_html_to_markdown(html, handle_image = lambda src, *args: src, isInit
                 thead = child.find('thead')
                 random_tr = child.find('tr')
                 if not random_tr:
-                    markdown_parts.append(f'{inner_markdown.strip()}')
+                    markdown_parts.append(f'{inner_markdown.strip()}\n')
                     continue
                 cells_in_row = len(random_tr.find_all('td'))
 
                 seperator = '| ----' * cells_in_row + '|'
                 header = '' if thead else '| ' * cells_in_row + '|'
 
-                markdown_parts.append(f'{header}\n{seperator}\n{inner_markdown.strip()}')
+                markdown_parts.append(f'{header}\n{seperator}\n{inner_markdown.strip()}\n\n')
 
             elif tag_name == 'thead':
                 random_tr = child.find('tr')

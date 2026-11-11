@@ -1,9 +1,11 @@
 from .component import Component
 from .content_block import ContentBlockComponent
+from .multiple_choice import MultipleChoiceComponent
 from ...oop import QuestionT
 
 COMPONENT_TABLE = {
-    'ContentBlock': ContentBlockComponent
+    'ContentBlock': ContentBlockComponent,
+    'MultipleChoice': MultipleChoiceComponent,
 }
 
 def component_factory(data: dict, parent_question: QuestionT):
