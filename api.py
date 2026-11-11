@@ -8,7 +8,7 @@ sdp = SDPSession.resume_or_login_and_save(
     username = config['USERNAME'],
     password = config['PASSWORD'],
 )
-week = sdp.get_all_weeks().get(week_number = 11)
+week = sdp.get_term_weeks().get(week_number = 11)
 
 menu = sdp.get_menu_items().get(name__icontains="Exam Prep")
 category = menu.get_categories().get(name__icontains="Exam Doc")

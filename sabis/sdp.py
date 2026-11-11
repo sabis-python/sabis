@@ -31,7 +31,6 @@ def require_auth(func=None, *, require_data: bool = False):
 class SDPSession:
     def __init__(self):
         self.is_logged_in = False
-        self.menus: QuerySet[Menu] = QuerySet([])
         self.sdp_data: SDPLaterData|None = None
 
     def login(self, username: str,  password: str):
@@ -162,7 +161,7 @@ class SDPSession:
         return Week.from_dict(response.get('CurrentWeek'))
 
     @require_auth(require_data=True)
-    def get_all_weeks(self, term_number: int = 1):
+    def get_term_weeks(self, term_number: int = 1):
         TERMS_URL = f"https://sdpres.sabis.net/api/school/allweeksperterms?schoolId={self.sdp_data.school.id}&selectedTerms={term_number}"
 
         response = self.get_json(TERMS_URL)

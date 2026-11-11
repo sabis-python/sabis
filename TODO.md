@@ -4,5 +4,18 @@
 - [X] Fix QuerySet to be more robust
 - [X] Support Quizzes Metadata
 - [X] Quizzes
-- [ ] Merge other repo of quiz handling but after major cleaning
-- [ ]
+- [ ] Merge other repo of quiz handling but after major cleaning (In Progress)
+------------------------------
+# New Milestones:
+- [ ] Fix architecture issues:
+  - [ ] Make RegisteredModels linked to Session
+  - [ ] Centeralize URLs
+- [ ] Error taxonomy (Figure out what each method can raise and document)
+- [ ] Build tests:
+  - [ ] Unit Tests (Parsing)
+  - [ ] End to End Test on HAR file or VCR
+  - [ ] End to End Test on Real Sabis
+- [ ] Documentation:
+  - [ ] Using Docstrings for help
+  - [ ] Add README.md
+- [ ] Adding a pyproject.toml that lists dependencies

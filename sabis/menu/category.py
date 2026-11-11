@@ -66,7 +66,7 @@ class ExamDocQuizCategory(Category):
         if isinstance(weeks, Week):
             weeks = [weeks]
         elif weeks is None:
-            weeks = self.sdp_session.get_all_weeks()
+            weeks = self.sdp_session.get_term_weeks()
 
         week_nums, term_nums = [], []
         for week in weeks:

@@ -19,7 +19,7 @@ class SABISBaseModel(BaseModel):
     def to_dict(self):
         return self.model_dump()
 
-    def get_by_field(self, alias_or_name: str) -> tuple[str, FieldInfo]:
+    def get_by_field(self, alias_or_name: str) -> tuple[str, FieldInfo|None]:
         model_fields = self.__class__.model_fields
         for name, info in model_fields.items():
             if alias_or_name in (name, info.alias, info.validation_alias, info.serialization_alias):

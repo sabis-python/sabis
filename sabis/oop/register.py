@@ -1,11 +1,12 @@
 from typing import Any, ClassVar, Self
 from pydantic import ModelWrapValidatorHandler, model_validator
+from pydantic.fields import FieldInfo
 from .utils import SABISBaseModel
 
 class RegisteredModel(SABISBaseModel):
     # Class-level global registries per model type
     _registry: ClassVar[dict[Any, Any]] = {}
-    registered_fields: ClassVar[None | list[str]] = None
+    registered_fields: ClassVar[None | list[str] | dict[str, FieldInfo]] = None
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
