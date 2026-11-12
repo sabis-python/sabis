@@ -5,6 +5,8 @@
 - [X] Support Quizzes Metadata
 - [X] Quizzes
 - [ ] Merge other repo of quiz handling but after major cleaning (In Progress)
+- [ ] Move to markdownify
+- [ ] Finish support
 ------------------------------
 # New Milestones:
 - [ ] Fix architecture issues:
@@ -18,4 +20,4 @@
 - [ ] Documentation:
   - [ ] Using Docstrings for help
   - [ ] Add README.md
-- [ ] Adding a pyproject.toml that lists dependencies
+- [X] Adding a pyproject.toml that lists dependencies
