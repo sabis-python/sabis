@@ -1,6 +1,6 @@
 from __future__ import annotations
 from pathlib import Path
-from urllib.parse import urlparse, urljoin
+from urllib.parse import urljoin
 
 from ..oop import wire, SABISBaseModel, NulledDatetime, QuerySet, SDPSessionT, QuizT
 from pydantic import Field
@@ -82,6 +82,37 @@ class Question(SABISBaseModel):
         self.versions = versions
 
         return {"description": description, "type": type, "versions": versions}
+
+    # def answer_question(self, answer: dict, questionTime: int, spentTime: int = 0):
+    #     partially_answered = sum(answer['PartsCorrection']) != 0
+
+    #     self.sdp_session.post_json(
+    #         "https://sdpsessionplayer.sabis.net/api/quizzes?",
+    #         json = {
+    #         "AccountId": self.sdp_session.sdp_data.identifier.account_id,
+    #         "Answered": answer['QuestionAnswered'],
+    #         "HalfAnswered": answer['HalfAnswered'],
+    #         "PartiallyAnswered": partially_answered,
+    #         "PrepListId": -1,
+    #         "QuestionGrade": 0.5,
+    #         "QuestionId": self.id,
+    #         "QuestionModifiedDate": self.modified_date.isoformat("T", "milliseconds"),
+    #         "QuestionNumber": self.number,
+    #         "QuestionSavedTime": 0,
+    #         "QuestionSpentTime": spentTime,
+    #         "QuestionTotalTime": questionTime,
+    #         "QuestionVersion": self.version,
+    #         "QuizId": self.quiz_session.quiz.id,
+    #         "QuizSessionStatus": self.quiz_session.quiz.session_status,
+    #         "Result": answer["Correct"],
+    #         "SelectedQuizSessionId": self.quiz_session.id,
+    #         "SessionAccessKey": self.quiz_session.access_key,
+    #         "SessionType": self.quiz_session.session_type,
+    #         "StudentAnswer": answer
+    #         "TotalGrade": 1
+    #         }
+    #     )
+
 
     def get_components(self) -> QuerySet[Component]:
         content = self.sdp_session.session.get(self.content_url).content

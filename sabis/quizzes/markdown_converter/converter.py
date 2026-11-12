@@ -45,7 +45,7 @@ def detect_special_css(style: str):
 
     return start_wrapper + bi_wrapper, bi_wrapper + end_wrapper
 
-def convert_html_to_markdown(html, handle_image: ImageHandler, isInitial = True) -> str:
+def convert_html_to_markdown(html: str|Tag, handle_image: ImageHandler, isInitial: bool = True) -> str:
     if html == "":
         return ""
     elif isInitial:

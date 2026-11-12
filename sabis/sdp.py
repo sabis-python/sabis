@@ -92,7 +92,7 @@ class SDPSession:
         return subitems
 
     @require_auth(require_data = True)
-    def get_menu_items(self):
+    def get_menu_items(self) -> QuerySet[Menu]:
         MENU_URL = "https://sdpres.sabis.net/api/module/menuItems?accountId={}&selectedAccountId={}&savedAccountId=true"
         MENU_URL = MENU_URL.format(self.sdp_data.identifier.account_id, self.sdp_data.identifier.account_id)
 

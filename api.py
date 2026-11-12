@@ -16,5 +16,8 @@ quiz = category.get_quizzes(week).first()
 session = quiz.resume()
 
 for question in session.questions:
-    print(question.to_markdown())
+    components = question.get_components()
+    for component in components:
+        if component.type_name == "InteractiveText":
+            print(component)
     print('=======================================================================')

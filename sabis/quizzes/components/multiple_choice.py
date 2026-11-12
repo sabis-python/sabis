@@ -23,6 +23,9 @@ class MultipleChoiceComponent(Component):
     shuffled: bool = wire('P_ShuffleInPreview')
     choices: QuerySet[Choice] = wire('P_ChoicesCollection')
 
+    weight: float = wire('P_Weight')
+    answering_time: float = wire('P_AnsweringTime')
+
     @property
     def supports_values(self):
         return True
