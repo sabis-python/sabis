@@ -2,6 +2,11 @@ from ...oop import SABISBaseModel, wire, QuestionT
 from ..markdown_converter import ImageHandler, SABISMarkdownConverter
 from pydantic import Field
 
+class PartSettings(SABISBaseModel):
+    correction_credit_rule: str = wire('CorrectionCreditRule')
+    restricted_answer: bool = wire('RestrictedAnswers')
+
+
 class Component(SABISBaseModel):
     parent_question: QuestionT = Field(repr = False)
 

@@ -1,13 +1,14 @@
 from __future__ import annotations
+from collections.abc import Iterable, Iterator
+from tkinter.constants import LEFT
 from typing import Annotated
 
 from ..markdown_converter import SABISMarkdownConverter
 
-from .component import Component
+from .component import Component, PartSettings
 from ..decode_utils import clean_text
 from ...oop import QuerySet, wire, SABISBaseModel
-from pydantic import BeforeValidator
-
+from pydantic import BeforeValidator, Field
 
 class Choice(SABISBaseModel):
     html_id: str = wire('P_ID')
@@ -17,19 +18,67 @@ class Choice(SABISBaseModel):
     def to_html(self):
         return f'<div class="MCChoiceContentHolder" id="{self.html_id}">{self.content}</div>'
 
+    def select(self):
+        self._selected = True
+
 
 class MultipleChoiceComponent(Component):
     given_content: Annotated[str, BeforeValidator(clean_text)] = wire('P_GivenContent')
     shuffled: bool = wire('P_ShuffleInPreview')
     choices: QuerySet[Choice] = wire('P_ChoicesCollection')
+    part_settings: PartSettings = wire('PartSettings')
+    correct_answer_indexes: set[int] = wire('P_AnswersList')
 
     weight: float = wire('P_Weight')
     answering_time: float = wire('P_AnsweringTime')
+
+    _selected_indexes: set[int] = Field(default_factory=set, exclude=True)
 
     @property
     def supports_values(self):
         return True
 
+    @property
+    def is_selectable(self):
+        if len(self._selected_indexes) < len(self.correct_answer_indexes):
+            return True
+
+        # Selected answers <= Correct answers
+        return not self.part_settings.restricted_answer
+
+    def select(self, choices: int|Iterator[int]|Choice|Iterable[Choice], auto_coerce: bool = True):
+        if isinstance(choices, Choice):
+            index = self.choices.index(choices)
+            fixed_choice_indexes: list[int] = [index]
+        elif isinstance(choices, int):
+            fixed_choice_indexes = [choices]
+        elif isinstance(choices, Iterator) and len(choices) < 1:
+            return
+        elif isinstance(choices, Iterator):
+            first = next(choices)
+
+            if isinstance(first, Choice):
+                fixed_choice_indexes = [self.choices.index(choice) for choice in choices]
+            elif isinstance(first, int):
+                fixed_choice_indexes = list(choices)
+            else:
+                raise TypeError(f"Don't know what to do with this: {choices}")
+        else:
+            raise TypeError(f"Don't know what to do with this: {choices}")
+
+        if self.is_selectable:
+            self._selected_indexes.update(fixed_choice_indexes)
+            return
+
+        # Coercion
+
+        if len(self._selected_indexes) == 1 and len(fixed_choice_indexes) == 1 and auto_coerce:
+            self._selected_indexes = set(fixed_choice_indexes)
+            return
+        elif auto_coerce:
+            raise ValueError(f"Too many indexes for coersion: {choices}")
+        else:
+            raise ValueError(f"Incorrect choices: {choices}")
 
     def to_html(self):
         choice_htmls = ''.join(choice.to_html() for choice in self.choices)
