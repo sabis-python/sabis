@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from binascii import Error as PaddingError
 import base64, json
 from datetime import datetime
 from enum import Enum
-from typing import Any
+from typing import Self, override
 
 from .oop import wire, SABISBaseModel
+from .exceptions import SDPDataMissing, JWTFormatError
 
 class Name(SABISBaseModel):
     title: str | None = None
@@ -62,52 +64,75 @@ class SDPInitialData(SDPData):
     """The User Data extracted out of the JWT cookie in a nice Pydantic Model."""
     expiry_date: datetime
 
+    @override
     @classmethod
-    def from_dict(cls, data: dict):
+    def from_dict(cls, data: dict[str, str]) -> Self:
+        """Forms an SDPInitialData object from a dictionary"""
         if not data:
             raise ValueError("Input Dictionary to School must not be blank!")
 
-        data_copy: dict = data.copy()
-        return cls(
-            expiry_date = datetime.fromtimestamp(data_copy.pop('exp')),
-            username = data_copy.pop('name'),
-            name = Name(
-                title = '',
-                full = data_copy.pop('fn'),
-                first = data_copy.pop('fin'),
-                middle = data_copy.pop('mn'),
-                last = data_copy.pop('ln')
-            ),
-            grade = Grade(
-                number = data_copy.pop('sg'),
-                level = data_copy.pop('sl'),
-                section = data_copy.pop('ss')
-            ),
-            gender = Gender(int(data_copy.pop('gn'))),
-            school = School(
-                id = data_copy.pop('scid'),
-                code = data_copy.pop('sc'),
-            ),
-            identifier = Identifiers(
-                unique_id = data_copy.pop('sub'),
-                account_id = data_copy.pop('aid'),
-                mapped_account_id = data_copy.pop('maid'),
-                school_user_id = data_copy.pop('scuid')
-            ),
-            academic_year = data_copy.pop('ay'),
-            student_number = str(data_copy.pop('sn')),
-            parent_number = data_copy.pop('pn'),
-            email = data_copy.pop('em', None),
-            **data_copy
-        )
+        data_copy: dict[str, str] = data.copy()
+        try:
+            return cls(
+                expiry_date = datetime.fromtimestamp(data_copy.pop('exp')),
+                username = data_copy.pop('name'),
+                name = Name(
+                    title = '',
+                    full = data_copy.pop('fn'),
+                    first = data_copy.pop('fin'),
+                    middle = data_copy.pop('mn'),
+                    last = data_copy.pop('ln')
+                ),
+                grade = Grade(
+                    number = data_copy.pop('sg'),
+                    level = data_copy.pop('sl'),
+                    section = data_copy.pop('ss')
+                ),
+                gender = Gender(int(data_copy.pop('gn'))),
+                school = School(
+                    id = data_copy.pop('scid'),
+                    code = data_copy.pop('sc'),
+                ),
+                identifier = Identifiers(
+                    unique_id = data_copy.pop('sub'),
+                    account_id = data_copy.pop('aid'),
+                    mapped_account_id = data_copy.pop('maid'),
+                    school_user_id = data_copy.pop('scuid')
+                ),
+                academic_year = data_copy.pop('ay'),
+                student_number = str(data_copy.pop('sn')),
+                parent_number = data_copy.pop('pn'),
+                email = data_copy.pop('em', None),
+                **data_copy
+            )
+        except KeyError as exec:
+            raise SDPDataMissing(f'{exec.args} = remaining: {data_copy}') from None
+
 
     @classmethod
-    def from_jwt_key(cls, jwt_token: str):
-        actual_data = jwt_token.split('.')[1]
-        actual_data += '=' * (len(actual_data) % 3) # Padding till multiple of 3
+    def from_jwt_key(cls, jwt_token: str) -> Self:
+        """Forms SDP Initial Data from a JWT Token
+        Keyword arguments:
+        ==================
+        :param jwt_token: The JWT token as a string
+        """
+        segments = jwt_token.split('.')
+        if len(segments) < 2:
+           raise JWTFormatError("Too few segments in JWT tokens: must be more than 2")
 
-        decoded_data = base64.b64decode(actual_data).decode('utf-8')
-        decoded_json: dict = json.loads(decoded_data)
+        actual_data: str = segments[1]
+        actual_data += '=' * (len(actual_data) % 4) # Padding till multiple of 4
+
+        try:
+            decoded_data = base64.b64decode(actual_data).decode('utf-8')
+            decoded_json: dict[str, str] = json.loads(decoded_data)
+        except PaddingError as exec:
+            raise JWTFormatError("Something went wrong in padding for Base64 conversion.") from exec
+        except UnicodeDecodeError as exec:
+            raise JWTFormatError("The decoded base64 segment is not in UTF-8 or decode problem.") from exec
+        except json.JSONDecodeError as exec:
+            raise JWTFormatError("The decoded base64 segment does not seem to be valid JSON or is empty.") from exec
+
         return cls.from_dict(decoded_json)
 
 
@@ -132,8 +157,10 @@ class SDPLaterData(SABISBaseModel):
     creation_time: datetime
     modification_time: datetime
 
+    @override
     @classmethod
-    def from_dict(cls, data: dict) -> SDPLaterData:
+    def from_dict(cls, data: dict[str, str]) -> SDPLaterData:
+        """Forms an SDPLaterData object from a dictionary"""
         data_copy = dict(data)
         try:
             return cls(
@@ -169,8 +196,4 @@ class SDPLaterData(SABISBaseModel):
                 **data_copy
             )
         except KeyError as e:
-            raise KeyError(f'{e.args} = remaining: {data_copy}') from None
-
-    def to_dict(self) -> dict[str, Any]:
-        """Plain json-mode dump for debugging (field names, not wire keys)."""
-        return self.model_dump(mode="json")
+            raise SDPDataMissing(f'{e.args} = remaining: {data_copy}') from None

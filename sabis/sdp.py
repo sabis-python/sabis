@@ -24,7 +24,7 @@ def require_auth(func=None, *, require_data: bool = False):
             raise NotLoggedIn("You must login before using this function!")
 
         if require_data and getattr(self, "sdp_data", None) is None:
-            raise AssertionError("SDP Later Data is not defined... Possibly, bugs will occur!")
+            raise AssertionError("SDP Data is not defined... Possibly, bugs will occur!")
 
         return func(self, *args, **kwargs)
     return wrapper

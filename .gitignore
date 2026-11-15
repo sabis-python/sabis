@@ -3,3 +3,4 @@
 .env
 .venv/*
 save.txt
+fixture.yaml

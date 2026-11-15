@@ -7,14 +7,6 @@ import requests
 from PIL import Image
 from io import BytesIO
 
-url = "https://example.com/image.jpg"
-response = requests.get(url, stream=True)
-
-if response.status_code == 200:
-    # Open image directly from the raw response stream
-    img = Image.open(response.raw)
-
-
 class ImageHandler:
     def __init__(self, url_handler: Callable, image_component_dictionary: dict|None = None):
         self.url_returner = url_handler
