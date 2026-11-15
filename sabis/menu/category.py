@@ -57,6 +57,38 @@ class Category(SABISBaseModel):
     def get_quizzes(self, weeks: list[Week]|QuerySet[Week]|Week|None = None) -> QuerySet[Quiz]:
         raise NotImplementedError("To be overriden.")
 
+    def check_is_quiz_locked(self, quiz_id: str):
+        is_locked = self.sdp_session.get_json(
+            f"https://sdpsessionplayer.sabis.net/api/quizzes/session-lock-status?quizId={quiz_id}"
+        )
+
+        if is_locked:
+            raise ValueError("Failed to resume: Locked!")
+
+    def check_is_quiz_time_finished(self, quiz_id: str, session_id: str):
+        is_time_finished = self.sdp_session.post_json(
+            "https://sdpsessionplayer.sabis.net/api/quizzes/sessions/is-time-passed",
+            params = {
+                "quizId":quiz_id,
+                "quizSessionId":session_id,
+                "quizCourseId":None,
+                "quizCourseGroupId":None
+            },
+        )
+
+        if is_time_finished:
+            raise ValueError("Failed to resume: Time finished!")
+
+    def is_quiz_attemptable(self, quiz: Quiz) -> tuple[bool, str]:
+        raise NotImplementedError("To be overriden")
+
+    def check_is_attemptable(self, quiz: Quiz):
+        attemptable, session_id = self.is_quiz_attemptable(quiz)
+        if not attemptable:
+            raise ValueError("Failed to start")
+
+        return attemptable, session_id
+
 class ExamDocQuizCategory(Category):
     @property
     def supports_quizzes(self) -> bool:
@@ -85,7 +117,7 @@ class ExamDocQuizCategory(Category):
 
         return self._get_any_quiz_url(QUIZ_URL)
 
-    def is_quiz_attemptable(self, quiz: Quiz):
+    def is_quiz_attemptable(self, quiz: Quiz) -> tuple[bool, str]:
         URL = "https://sdpres.sabis.net/api/onlineQuiz/canAttemptAMSQuiz?accountId={}&quizId={}"
         URL = URL.format(self.sdp_session.sdp_data.identifier.account_id, quiz.id)
 
@@ -93,10 +125,8 @@ class ExamDocQuizCategory(Category):
         quiz_id = session_data.get('SessionQuizId')
         return (quiz_id != "BC3djp%2F56bY%3D", quiz_id)
 
-    def start_quiz(self, quiz: Quiz):
-        attemptable, _ = self.is_quiz_attemptable(quiz)
-        if not attemptable:
-            raise ValueError("Failed to start")
+    def start_quiz(self, quiz: Quiz) -> QuizSession:
+        self.check_is_attemptable(quiz)
 
         START_URL = "https://sdpsessionplayer.sabis.net/api/quizzes/quizSession?"
         response = self.sdp_session.post_json(
@@ -115,29 +145,10 @@ class ExamDocQuizCategory(Category):
         return QuizSession.from_dict(response)
 
     def resume_quiz(self, quiz: Quiz):
-        attemptable, session_id = self.is_quiz_attemptable(quiz)
-        if not attemptable:
-            raise ValueError("Failed to resume")
+        _, session_id = self.check_is_attemptable(quiz)
+        self.check_is_quiz_locked(quiz.id)
+        self.check_is_quiz_time_finished(quiz.id, session_id)
 
-        is_locked = self.sdp_session.get_json(
-            f"https://sdpsessionplayer.sabis.net/api/quizzes/session-lock-status?quizId={quiz.id}"
-        )
-
-        if is_locked:
-            raise ValueError("Failed to resume: Locked!")
-
-        is_time_finished = self.sdp_session.post_json(
-            "https://sdpsessionplayer.sabis.net/api/quizzes/sessions/is-time-passed",
-            params = {
-                "quizId":quiz.id,
-                "quizSessionId":session_id,
-                "quizCourseId":None,
-                "quizCourseGroupId":None
-            },
-        )
-
-        if is_time_finished:
-            raise ValueError("Failed to resume: Time finished!")
         data = {
             'SessionId': session_id,
             'SDPSession': self.sdp_session,
@@ -145,6 +156,7 @@ class ExamDocQuizCategory(Category):
         }
         return QuizSession.from_dict(data)
 
+COURSE_PRACTICE_SESSION_TYPE =  3
 class CoursePracticeCategory(Category):
     def get_quizzes(self, weeks: list[Week]|QuerySet[Week]|Week|None = None) -> QuerySet[Quiz]:
         URL = f'https://sdpsessionplayer.sabis.net/api/quizzes/periodic-quiz-list?accountId={self.sdp_session.sdp_data.identifier.account_id}'
@@ -156,6 +168,45 @@ class CoursePracticeCategory(Category):
             return results
         return results.filter(week__in = weeks)
 
+    def is_quiz_attemptable(self, quiz: Quiz) -> tuple[bool, str]:
+        URL = "https://sdpres.sabis.net/api/onlineQuiz/canAttemptPeriodicQuiz?accountId={}&quizId={}"
+        URL = URL.format(self.sdp_session.sdp_data.identifier.account_id, quiz.id)
+
+        session_data = self.sdp_session.get_json(URL)[0]
+        quiz_id = session_data.get('SessionQuizId')
+        return (quiz_id != "BC3djp%2F56bY%3D", quiz_id)
+
+    def start_quiz(self, quiz: Quiz):
+        self.check_is_attemptable(quiz)
+        practice_items = [section.to_dict() for book in quiz.quiz_books for chapter in book.chapters for section in chapter.sections]
+
+        START_URL = "https://sdpsessionplayer.sabis.net/api/quizzes/practiceSession?"
+        response = self.sdp_session.post_json(
+            START_URL,
+            json = {
+                "quizId":quiz.id,
+                "practiceItems": practice_items
+            }
+        )
+
+        response['SDPSession'] = self.sdp_session
+        response['Quiz'] = quiz
+        response['SessionType'] = COURSE_PRACTICE_SESSION_TYPE
+
+        return QuizSession.from_dict(response)
+
+    def resume_quiz(self, quiz: Quiz):
+        _, session_id = self.check_is_attemptable(quiz)
+        self.check_is_quiz_locked(quiz.id)
+        self.check_is_quiz_time_finished(quiz.id, session_id)
+
+        data = {
+            'SessionId': session_id,
+            'SDPSession': self.sdp_session,
+            'Quiz': quiz,
+            'SessionType': COURSE_PRACTICE_SESSION_TYPE
+        }
+        return QuizSession.from_dict(data)
 
 
 CATEGORY_TABLE = {

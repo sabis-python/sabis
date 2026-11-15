@@ -17,7 +17,7 @@ class SABISBaseModel(BaseModel):
         return cls.model_validate({**data, **context})
 
     def to_dict(self):
-        return self.model_dump()
+        return self.model_dump(by_alias=True)
 
     def get_by_field(self, alias_or_name: str) -> tuple[str, FieldInfo|None]:
         model_fields = self.__class__.model_fields

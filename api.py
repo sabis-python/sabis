@@ -13,10 +13,10 @@ sdp = SDPSession.resume_or_login_and_save(
 week = sdp.get_term_weeks().get(week_number = 12)
 
 menu = sdp.get_menu_items().get(name__icontains="Exam Prep")
-category = menu.get_categories().get(name__icontains="Exam Doc")
-quiz = category.get_quizzes(week).first()
-print(quiz)
-session = quiz.start()
+category = menu.get_categories().get(name__icontains="Course Practice")
+quiz = category.get_quizzes().filter(subject__code = 'E').first()
+
+session = quiz.resume()
 
 for question in session.questions:
     components = question.get_components()
