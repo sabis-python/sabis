@@ -10,6 +10,8 @@ from ..decode_utils import clean_text
 from ...oop import wire, SABISBaseModel, QuerySet
 from pydantic import BeforeValidator
 
+from .response import ComponentResponse, PartResponse
+
 #============================== IT-OR =======================#
 
 class TextMethod(SABISBaseModel):

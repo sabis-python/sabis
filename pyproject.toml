@@ -25,3 +25,8 @@ ignore = ["I001", "EXE002"]
 
 [tool.pyright]
 reportIncompatibleMethodOverride = "none"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

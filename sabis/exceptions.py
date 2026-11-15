@@ -9,3 +9,6 @@ class SDPRequestError(Exception):
 
 class QuizPermissionError(Exception):
     pass
+
+class SDPDataMissing(Exception):
+    """Raised when some necessary data is missing."""

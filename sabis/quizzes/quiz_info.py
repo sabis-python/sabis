@@ -78,12 +78,12 @@ class Quiz(SABISBaseModel):
         data_copy['Category'] = category
         return cls.model_validate(data_copy)
 
-    def start(self, check_startable = True) -> QuizSession:
-        if not self.is_resumable and check_startable:
+    def start(self, check_startable: bool = True) -> QuizSession:
+        if not self.is_startable and check_startable:
             raise QuizPermissionError("Quiz is not startable!")
         return self.parent_category.start_quiz(self)
 
-    def resume(self, check_resumable = True) -> QuizSession:
+    def resume(self, check_resumable: bool = True) -> QuizSession:
         if not self.is_resumable and check_resumable:
             raise QuizPermissionError("Quiz is not resumable!")
         return self.parent_category.resume_quiz(self)
@@ -94,4 +94,4 @@ class Quiz(SABISBaseModel):
 
     @property
     def is_startable(self) -> bool:
-        return not self.is_deleted and not self.has_ended
+        return not self.is_deleted

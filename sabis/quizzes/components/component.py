@@ -1,5 +1,5 @@
 from ...oop import SABISBaseModel, wire, QuestionT
-from ..markdown_converter import ImageHandler, convert_html_to_markdown
+from ..markdown_converter import ImageHandler, SABISMarkdownConverter
 from pydantic import Field
 
 class Component(SABISBaseModel):
@@ -34,4 +34,4 @@ class Component(SABISBaseModel):
         )
 
     def to_markdown(self, show_answer_key: bool = True):
-        return convert_html_to_markdown(self.to_html(), self.markdown_image_handler)
+        return SABISMarkdownConverter(image_handler = self.markdown_image_handler).convert(self.to_html())

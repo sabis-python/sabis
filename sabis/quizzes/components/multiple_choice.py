@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Annotated
 
-from ..markdown_converter import convert_html_to_markdown
+from ..markdown_converter import SABISMarkdownConverter
 
 from .component import Component
 from ..decode_utils import clean_text
@@ -49,4 +49,4 @@ class MultipleChoiceComponent(Component):
             htmls += '] '
             htmls += choice.to_html().strip()
 
-        return convert_html_to_markdown(htmls, self.markdown_image_handler)
+        return SABISMarkdownConverter(image_handler = self.markdown_image_handler).convert(htmls)

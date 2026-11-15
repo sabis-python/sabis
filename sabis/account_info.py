@@ -59,6 +59,7 @@ class SDPData(SABISBaseModel):
     email: str|None
 
 class SDPInitialData(SDPData):
+    """The User Data extracted out of the JWT cookie in a nice Pydantic Model."""
     expiry_date: datetime
 
     @classmethod
@@ -111,7 +112,7 @@ class SDPInitialData(SDPData):
 
 
 class SDPLaterData(SABISBaseModel):
-    """The /api/account payload, parsed the same way as the original dataclass."""
+    """The User Data request from the Sabis API in a nice Pydantic Model."""
     username: str
 
     name: Name

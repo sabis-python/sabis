@@ -1,6 +1,7 @@
 from .http import UnifiedSession
 from bs4 import BeautifulSoup
 
+from pathlib import Path
 from .exceptions import IncorrectAuthentication
 
 LOGIN_URL = "https://digitalplatform.sabis.net/default?src=1"
@@ -16,7 +17,7 @@ def _extract_hidden_tokens(content: str):
 
     return fields
 
-def login(username: str, password: str):
+def login(username: str, password: str, fixture_file: Path|None = None):
     with UnifiedSession() as session:
         initial_response = session.get(LOGIN_URL, allow_redirects = True)
 
