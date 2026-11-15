@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64, json
 from datetime import datetime
 from enum import Enum
 from typing import Any
@@ -21,6 +22,7 @@ class Grade(SABISBaseModel):
 
 
 class Gender(Enum):
+    UNKNOWN = 0
     FEMALE = 1
     MALE = 2
 
@@ -40,6 +42,72 @@ class Identifiers(SABISBaseModel):
     account_id: str
     mapped_account_id: str
     school_user_id: str
+
+class SDPData(SABISBaseModel):
+    username: str
+
+    name: Name
+    grade: Grade
+    gender: Gender
+    school: School
+    identifier: Identifiers
+
+    academic_year: str
+
+    student_number: str
+    parent_number: str
+    email: str|None
+
+class SDPInitialData(SDPData):
+    expiry_date: datetime
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        if not data:
+            raise ValueError("Input Dictionary to School must not be blank!")
+
+        data_copy: dict = data.copy()
+        return cls(
+            expiry_date = datetime.fromtimestamp(data_copy.pop('exp')),
+            username = data_copy.pop('name'),
+            name = Name(
+                title = '',
+                full = data_copy.pop('fn'),
+                first = data_copy.pop('fin'),
+                middle = data_copy.pop('mn'),
+                last = data_copy.pop('ln')
+            ),
+            grade = Grade(
+                number = data_copy.pop('sg'),
+                level = data_copy.pop('sl'),
+                section = data_copy.pop('ss')
+            ),
+            gender = Gender(int(data_copy.pop('gn'))),
+            school = School(
+                id = data_copy.pop('scid'),
+                code = data_copy.pop('sc'),
+            ),
+            identifier = Identifiers(
+                unique_id = data_copy.pop('sub'),
+                account_id = data_copy.pop('aid'),
+                mapped_account_id = data_copy.pop('maid'),
+                school_user_id = data_copy.pop('scuid')
+            ),
+            academic_year = data_copy.pop('ay'),
+            student_number = str(data_copy.pop('sn')),
+            parent_number = data_copy.pop('pn'),
+            email = data_copy.pop('em', None),
+            **data_copy
+        )
+
+    @classmethod
+    def from_jwt_key(cls, jwt_token: str):
+        actual_data = jwt_token.split('.')[1]
+        actual_data += '=' * (len(actual_data) % 3) # Padding till multiple of 3
+
+        decoded_data = base64.b64decode(actual_data).decode('utf-8')
+        decoded_json: dict = json.loads(decoded_data)
+        return cls.from_dict(decoded_json)
 
 
 class SDPLaterData(SABISBaseModel):

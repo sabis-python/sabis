@@ -18,6 +18,7 @@ session = quiz.resume()
 for question in session.questions:
     components = question.get_components()
     for component in components:
+        print(component.to_markdown())
         if component.type_name == "InteractiveText":
             print(component)
     print('=======================================================================')

@@ -1,11 +1,12 @@
 from datetime import datetime
-import functools, requests
+import functools
+from requests.cookies import RequestsCookieJar
 from pathlib import Path
 from http.cookiejar import LWPCookieJar
 
 from sabis.http import UnifiedSession
 
-from .account_info import SDPLaterData
+from .account_info import SDPInitialData, SDPLaterData
 from .exceptions import IncorrectAuthentication, NotLoggedIn
 from .login import login
 from .oop import QuerySet
@@ -31,7 +32,7 @@ def require_auth(func=None, *, require_data: bool = False):
 class SDPSession:
     def __init__(self):
         self.is_logged_in = False
-        self.sdp_data: SDPLaterData|None = None
+        self.sdp_data: SDPInitialData|None = None
 
     def login(self, username: str,  password: str):
         session = login(username, password)
@@ -39,7 +40,7 @@ class SDPSession:
         self.session: UnifiedSession = session
         self.is_logged_in = True
 
-        self.sdp_data = self.get_user_info()
+        self.sdp_data = SDPInitialData.from_jwt_key(self.session.cookies.get('l'))
         return self
 
     def logout(self):
@@ -125,7 +126,7 @@ class SDPSession:
         cookiejar = LWPCookieJar()
         cookiejar.load(str(resultant_path), ignore_discard=True, ignore_expires=True)
 
-        new_cookie_jar = requests.cookies.CookieJar()
+        new_cookie_jar = RequestsCookieJar()
         for cookie in cookiejar:
             new_cookie_jar.set_cookie(cookie)
 
@@ -134,7 +135,9 @@ class SDPSession:
         new_obj.session = UnifiedSession()
         new_obj.session.cookies.update(new_cookie_jar)
 
-        new_obj.sdp_data = new_obj.get_user_info()
+        new_obj.sdp_data = SDPInitialData.from_jwt_key(new_cookie_jar.get('l'))
+
+        new_obj.get_current_academic_year() # Testing using an authenticated request
         return new_obj
 
     @classmethod
