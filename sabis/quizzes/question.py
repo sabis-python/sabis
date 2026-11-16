@@ -1,6 +1,10 @@
 from __future__ import annotations
+import json
 from pathlib import Path
+from typing import Any
 from urllib.parse import urljoin
+
+from sabis.quizzes.components.response import ComponentResponse, PartResponse
 
 from ..oop import wire, SABISBaseModel, NulledDatetime, QuerySet, SDPSessionT, QuizT
 from pydantic import Field
@@ -83,35 +87,99 @@ class Question(SABISBaseModel):
 
         return {"description": description, "type": type, "versions": versions}
 
-    # def answer_question(self, answer: dict, questionTime: int, spentTime: int = 0):
-    #     partially_answered = sum(answer['PartsCorrection']) != 0
+    def get_student_answer(self) -> dict[Any, Any]:
+        component_responses: list[ComponentResponse] = []
+        detailed_parts_results: list[PartResponse|list[PartResponse]] = []
+        parts_results: list[PartResponse] = []
+        for component in self.components:
+            if 'component_result' in dir(component):
+                result: ComponentResponse = component.component_result
+                component_responses.append(result)
 
-    #     self.sdp_session.post_json(
-    #         "https://sdpsessionplayer.sabis.net/api/quizzes?",
-    #         json = {
-    #         "AccountId": self.sdp_session.sdp_data.identifier.account_id,
-    #         "Answered": answer['QuestionAnswered'],
-    #         "HalfAnswered": answer['HalfAnswered'],
-    #         "PartiallyAnswered": partially_answered,
-    #         "PrepListId": -1,
-    #         "QuestionGrade": 0.5,
-    #         "QuestionId": self.id,
-    #         "QuestionModifiedDate": self.modified_date.isoformat("T", "milliseconds"),
-    #         "QuestionNumber": self.number,
-    #         "QuestionSavedTime": 0,
-    #         "QuestionSpentTime": spentTime,
-    #         "QuestionTotalTime": questionTime,
-    #         "QuestionVersion": self.version,
-    #         "QuizId": self.quiz_session.quiz.id,
-    #         "QuizSessionStatus": self.quiz_session.quiz.session_status,
-    #         "Result": answer["Correct"],
-    #         "SelectedQuizSessionId": self.quiz_session.id,
-    #         "SessionAccessKey": self.quiz_session.access_key,
-    #         "SessionType": self.quiz_session.session_type,
-    #         "StudentAnswer": answer
-    #         "TotalGrade": 1
-    #         }
-    #     )
+                detailed_parts_results.append(result.part_evaluation)
+                if isinstance(result.part_evaluation, list):
+                    parts_results += (result.part_evaluation)
+                else:
+                    parts_results.append(result.part_evaluation)
+
+        detailed_parts_weight = []
+        detailed_parts_correct = []
+        disabled_parts = []
+        type_codes = []
+        for detailed_part in detailed_parts_results:
+            if not isinstance(detailed_part, list):
+                detailed_parts_weight.append(detailed_part.weight)
+                detailed_parts_correct.append(int(detailed_part.correct))
+                disabled_parts.append(int(detailed_part.disable))
+                type_codes.append(detailed_part.type_code)
+                continue
+
+            parts_weight = [part.weight for part in detailed_part]
+            parts_correct = [int(part.correct) for part in detailed_part]
+            parts_disabled = [int(part.disable) for part in detailed_part]
+            internal_type_codes = [part.type_code for part in detailed_part]
+
+            detailed_parts_weight.append(parts_weight)
+            detailed_parts_correct.append(parts_correct)
+            disabled_parts.append(parts_disabled)
+            type_codes.append(internal_type_codes)
+
+        correct = all(part.correct for part in parts_results)
+        WRONG_FEEDBACK = "<font color=Red>Incorrect Answer(s)! <span class='wrongMark'>✘</span></font>"
+        CORRECT_FEEDBACK = "<font color=Green> Correct Answer(s)!<span class='checkmark'>✔</span></font>"
+
+        feedback = CORRECT_FEEDBACK if correct else WRONG_FEEDBACK
+
+        return {
+            "Correct": int(correct),
+            "PartsCorrection": [int(part.correct) for part in parts_results],
+            "PartsWeight": [part.weight for part in parts_results],
+            "RetakesWeight": [{ "retakeNumber": 0, "retakePercentage": 100, "DetailedWeightCalculated": detailed_parts_weight }],
+            "PartsDetailedWeightCalculated": detailed_parts_weight,
+            "PartsDetailedPhaseWeight": detailed_parts_weight,
+            "DisabledPartsDetailed": disabled_parts,
+            "PartsTypeCode": type_codes,
+            "Feedback": feedback,
+            "QuestionAnswered": True,
+            "HalfAnswered": False,
+            "NumberOfParts": len(self.components),
+            "PartsResults": {component.html_id: component.component_result.student_answer for component in self.components if hasattr(component, 'component_result')},
+            "TotalCorrectAnswersWeight": sum(parts_weight),
+            "TotalCorrectAnswersWeightCalculated": sum(parts_weight),
+            "_Number": self.number
+        }
+
+    def answer_question(self, questionTime: int, spentTime: int = 0):
+        answer = self.get_student_answer()
+        partially_answered = sum(answer['PartsCorrection']) != 0
+
+        print(answer)
+        self.sdp_session.post_json(
+            "https://sdpsessionplayer.sabis.net/api/quizzes?",
+            json = {
+            "AccountId": self.sdp_session.sdp_data.identifier.account_id,
+            "Answered": answer['QuestionAnswered'],
+            "HalfAnswered": answer['HalfAnswered'],
+            "PartiallyAnswered": partially_answered,
+            "PrepListId": -1,
+            "QuestionGrade": 0.5,
+            "QuestionId": self.id,
+            "QuestionModifiedDate": self.modified_date.isoformat("T", "milliseconds"),
+            "QuestionNumber": self.number,
+            "QuestionSavedTime": 0,
+            "QuestionSpentTime": spentTime,
+            "QuestionTotalTime": questionTime,
+            "QuestionVersion": self.version,
+            "QuizId": self.quiz_session.quiz.id,
+            "QuizSessionStatus": self.quiz_session.session_status,
+            "Result": answer["Correct"],
+            "SelectedQuizSessionId": self.quiz_session.id,
+            "SessionAccessKey": self.quiz_session.access_key,
+            "SessionType": self.quiz_session.session_type,
+            "StudentAnswer": json.dumps(answer),
+            "TotalGrade": 1
+            }
+        )
 
 
     def get_components(self) -> QuerySet[Component]:

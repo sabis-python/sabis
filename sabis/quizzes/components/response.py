@@ -5,18 +5,15 @@ from typing import Any
 class PartResponse:
     weight: float
     type_code: str
+    correct: bool
 
     disable: bool = False
 
 @dataclass
 class ComponentResponse:
-    answered: bool
-
     component_id: str
-    component_type: str
+    component_typecode: str
     parent_id: str
 
-    part_evaluation: list[PartResponse]
+    part_evaluation: list[PartResponse]|PartResponse
     student_answer: Any
-
-    submitted: bool = False

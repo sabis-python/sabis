@@ -21,6 +21,10 @@ session = quiz.resume()
 for question in session.questions:
     components = question.get_components()
     for component in components:
-        if component.supports_values:
-            print(component.to_markdown())
-    print('=======================================================================')
+        print(component.given_content)
+        for index, choice in enumerate(component.choices):
+            print(choice.content)
+            if input("Select? (y/n): ") == 'y':
+                component.select(choice)
+
+    question.answer_question(10)

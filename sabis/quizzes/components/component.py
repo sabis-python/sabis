@@ -13,7 +13,10 @@ class Component(SABISBaseModel):
     html_id: str = wire('P_ID')
     type_name: str = wire('P_Type')
     type_id: int = wire('P_TypeId')
+    type_code: str = wire('P_TypeCode')
     images_dictionary: dict[str, str] = wire('imagesDictionary')
+
+    parent_html_id: str = wire('P_ParentID')
 
     @property
     def supports_values(self):

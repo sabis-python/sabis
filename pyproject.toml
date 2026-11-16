@@ -10,6 +10,7 @@ dependencies = [
     "pillow==13.0.0",
     "pydantic==2.14.2",
     "requests==2.34.2",
+    "vcrpy==9.4.2",
 ]
 
 [build-system]
