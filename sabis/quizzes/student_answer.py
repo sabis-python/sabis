@@ -78,11 +78,7 @@ class ComponentResults(SABISBaseModel):
     retake_student_answer: list[Any] = wire('RetakeStudentAnswer', default_factory=list)
 
     is_answered: bool = wire('Answered')
-
-    @computed_field(alias="Correct")
-    @property
-    def is_correct(self) -> int:
-        return int(self.component_data.get("correct", detailed=False))
+    is_correct: int = wire('Correct')
 
     @override
     def to_dict(self, index: int):
@@ -93,7 +89,6 @@ class ComponentResults(SABISBaseModel):
     @override
     @classmethod
     def from_dict(cls, data: dict, component_data: PartData|SubpartsData):
-        print(data)
         return super().from_dict(data, component_data = component_data)
 # === === === === === === === # Student Answer # === === === === === === === === #
 
@@ -227,7 +222,6 @@ class StudentAnswer(SABISBaseModel):
             obj = ComponentResults.from_dict(component_result, component_data = part_data)
             results.append(obj)
 
-        print(results)
         return cls(
             component_count = data['NumberOfParts'],
             question_number = data['_Number'],

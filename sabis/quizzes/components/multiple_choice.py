@@ -4,8 +4,8 @@ from typing import Annotated, override
 
 from ..markdown_converter import SABISMarkdownConverter
 
+from ..student_answer import ComponentResults, ElementData, PartData, SubpartsData
 from .component import Component, PartSettings
-from ..student_answer import ComponentResults, SubpartsData, ElementData
 from ..decode_utils import clean_text
 from ...oop import QuerySet, wire, SABISBaseModel
 from pydantic import BeforeValidator, Field
@@ -19,16 +19,16 @@ class Choice(SABISBaseModel):
     def to_html(self):
         return f'<div class="MCChoiceContentHolder" id="{self.html_id}">{self.content}</div>'
 
-    def element_data(self, is_selected: bool = True):
+    def element_data(self, weight: int|float|None = None):
+        parsed_weight = self.weight if weight is None else weight
         return ElementData(
             correct = self.correct,
-            earned_weight_at_original = self.weight if is_selected else 0,
-            current_earned_weight = self.weight if is_selected else 0,
-            total_earned_weight = self.weight if is_selected else 0,
+            current_earned_weight = float(parsed_weight) if self.correct else 0.0,
             disabled = False,
+            earned_weight_at_original = float(parsed_weight) if self.correct else 0.0,
+            total_earned_weight = float(parsed_weight) if self.correct else 0.0,
             type_code = "MC"
         )
-
 
 class MultipleChoiceComponent(Component):
     given_content: Annotated[str, BeforeValidator(clean_text)] = wire('P_GivenContent')
@@ -42,7 +42,6 @@ class MultipleChoiceComponent(Component):
     answering_time: float = wire('P_AnsweringTime')
 
     selected_indexes: set[int] = Field(default_factory=set, exclude=True)
-
     @property
     def total_weight(self):
         """Returns the total_weight of the question (Mirroring SDP code)."""
@@ -85,6 +84,7 @@ class MultipleChoiceComponent(Component):
             return
 
         # Coercion
+
         if len(self.selected_indexes) == 1 and len(fixed_choice_indexes) == 1 and auto_coerce:
             self.selected_indexes = set(fixed_choice_indexes)
             return
@@ -97,42 +97,62 @@ class MultipleChoiceComponent(Component):
         """Deselect everything (player: Reset)."""
         self.selected_indexes.clear()
 
+
     @property
     @override
-    def result(self) -> ComponentResults:
+    def result(self):
+        missing_answers = self.correct_answer_indexes.difference(self.selected_indexes)
+        selected_correct_answers = self.correct_answer_indexes.intersection(self.selected_indexes)
+
+        correct = (
+            len(missing_answers) == 0
+            and len(self.selected_indexes) == len(self.correct_answer_indexes)
+        )
+
+        earned_weight = self.total_weight if correct else 0
+
+        if self.part_settings.correction_credit_rule == "full":
+            part_data = PartData(
+                correct = correct,
+                current_earned_weight = earned_weight,
+                earned_weight_at_original = earned_weight,
+                total_earned_weight = earned_weight,
+                disabled = False,
+                type_code = "MC"
+            )
+        else:
+            part_data = SubpartsData([self.choices[index].element_data() for index in selected_correct_answers])
+
         return ComponentResults(
             component_id = self.html_id,
+            component_data = part_data,
             component_parent_id = self.parent_html_id,
             component_type = self.type_name,
             is_answered = self.is_answered,
             is_submitted = False,
+            is_correct = correct,
             student_answer = {
-                "studentSelection": list(self.selected_indexes),
-                "OrderedChoices": self.ordered_choice_indexes
-            },
-            component_data = SubpartsData([
-                ElementData()
-                for index in
-            ]),
+                "studentSelection" : list(self.selected_indexes),
+                "OrderedChoices": self.ordered_choice_indexes,
+            }
         )
 
+    def to_html(self):
+        choice_htmls = ''.join(choice.to_html() for choice in self.choices)
+        result = f'<div class="MCMain"><div class="MCParentHolder" id="{self.html_id}">{self.given_content}</div></div>{choice_htmls}'
+        print(result)
+        return result
 
-    # def to_html(self):
-    #     choice_htmls = ''.join(choice.to_html() for choice in self.choices)
-    #     result = f'<div class="MCMain"><div class="MCParentHolder" id="{self.html_id}">{self.given_content}</div></div>{choice_htmls}'
-    #     print(result)
-    #     return result
+    def to_markdown(self, show_answer_key: bool = True):
+        htmls = f"{self.given_content}\n"
 
-    # def to_markdown(self, show_answer_key: bool = True):
-    #     htmls = f"{self.given_content}\n"
+        for choice in self.choices:
+            htmls += "["
+            if choice.correct and show_answer_key:
+                htmls += 'X'
+            else:
+                htmls += ' '
+            htmls += '] '
+            htmls += choice.to_html().strip()
 
-    #     for choice in self.choices:
-    #         htmls += "["
-    #         if choice.correct and show_answer_key:
-    #             htmls += 'X'
-    #         else:
-    #             htmls += ' '
-    #         htmls += '] '
-    #         htmls += choice.to_html().strip()
-
-    #     return SABISMarkdownConverter(image_handler = self.markdown_image_handler).convert(htmls)
+        return SABISMarkdownConverter(image_handler = self.markdown_image_handler).convert(htmls)

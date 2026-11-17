@@ -1,10 +1,7 @@
 from __future__ import annotations
 import json
 from pathlib import Path
-from typing import Any
 from urllib.parse import urljoin
-
-from sabis.quizzes.components.response import ComponentResponse, PartResponse
 
 from ..oop import wire, SABISBaseModel, NulledDatetime, QuerySet, SDPSessionT, QuizT
 from pydantic import Field
@@ -15,7 +12,7 @@ from .student_answer import StudentAnswer
 class Question(SABISBaseModel):
     number: str = wire('QuestionNumber')
     version: str = wire('QuestionVersion')
-    id: str = wire('QuestionId')
+    id: int = wire('QuestionId')
     is_retake: bool = wire('IsAnsweredInRetake')
 
     quiz_question_id: str = wire('QuizQuestionId')
@@ -89,14 +86,14 @@ class Question(SABISBaseModel):
         return {"description": description, "type": type, "versions": versions}
 
 
-    def get_student_answer(self) -> dict[Any, Any]:
+    def get_student_answer(self) -> StudentAnswer:
         """Build the StudentAnswer payload the SDP server stores for this question.
         """
         return StudentAnswer(
             component_count = len(self.components),
             question_number = self.number,
             component_results = [component.result for component in self.components]
-        ).to_dict()
+        )
 
     def answer_question(self, questionTime: int, spentTime: int = 0):
         answer = self.get_student_answer()
@@ -104,17 +101,17 @@ class Question(SABISBaseModel):
         # Grades derived from the correction result instead of hardcoded
         # placeholders. QuestionGrade is the achieved fraction of the question's
         # total weight; pass explicit values if the server expects another scale.
-        total_grade = answer["TotalCorrectAnswersWeightCalculated"]
-        achieved_grade = answer["TotalCorrectAnswersWeight"]
+        total_grade = answer.total_answers_weight
+        achieved_grade = answer.current_answers_weight
         question_grade = round(achieved_grade / total_grade, 4) if total_grade else 0
 
         self.sdp_session.post_json(
             "https://sdpsessionplayer.sabis.net/api/quizzes?",
             json = {
             "AccountId": self.sdp_session.sdp_data.identifier.account_id,
-            "Answered": answer['QuestionAnswered'],
-            "HalfAnswered": answer['HalfAnswered'],
-            "PartiallyAnswered": answer['QuestionAnswered'] and not all(answer['PartsCorrection']),
+            "Answered": answer.is_question_answered,
+            "HalfAnswered": answer.is_half_answered,
+            "PartiallyAnswered": answer.is_half_answered,
             "PrepListId": -1,
             "QuestionGrade": question_grade,
             "QuestionId": self.id,
@@ -126,16 +123,14 @@ class Question(SABISBaseModel):
             "QuestionVersion": self.version,
             "QuizId": self.quiz_session.quiz.id,
             "QuizSessionStatus": self.quiz_session.session_status,
-            "Result": answer["Correct"],
+            "Result": int(answer.is_correct),
             "SelectedQuizSessionId": self.quiz_session.id,
             "SessionAccessKey": self.quiz_session.access_key,
             "SessionType": self.quiz_session.session_type,
-            "StudentAnswer": json.dumps(answer),
+            "StudentAnswer": json.dumps(answer.to_dict()),
             "TotalGrade": total_grade
             }
         )
-
-
 
     def get_components(self) -> QuerySet[Component]:
         content = self.sdp_session.session.get(self.content_url).content

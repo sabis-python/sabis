@@ -1,5 +1,4 @@
 from __future__ import annotations
-from time import strftime
 from typing import Annotated
 
 from ..markdown_converter import convert_html_to_markdown
@@ -9,9 +8,6 @@ from .component import Component
 from ..decode_utils import clean_text
 from ...oop import wire, SABISBaseModel, QuerySet
 from pydantic import BeforeValidator
-
-from .response import ComponentResponse, PartResponse
-
 #============================== IT-OR =======================#
 
 class TextMethod(SABISBaseModel):

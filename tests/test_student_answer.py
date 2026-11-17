@@ -16,6 +16,7 @@ def test_serialization():
         retake_list_iteration = 1,
         retake_student_answer = [4],
         is_answered = True,
+        is_correct = True,
 
         component_data = SubpartsData([ElementData(
             correct = True,

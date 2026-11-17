@@ -8,7 +8,7 @@ sdp = SDPSession.resume_or_login_and_save(
     path = './save.txt',
     username = config['USERNAME'],
     password = config['PASSWORD'],
-    fixture_file = Path("./fixture.yaml")
+   # fixture_file = Path("./fixture.yaml")
 )
 week = sdp.get_term_weeks().get(week_number = 12)
 
@@ -22,9 +22,6 @@ for question in session.questions:
     components = question.get_components()
     for component in components:
         print(component.given_content)
-        for index, choice in enumerate(component.choices):
-            print(choice.content)
-            if input("Select? (y/n): ") == 'y':
-                component.select(choice)
+        component.select(component.choices[2])
 
-    question.answer_question(10)
+    question.answer_question(1, 28)
