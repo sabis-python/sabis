@@ -19,6 +19,7 @@ class ContentBlockComponent(Component):
             component_type = self.type_name,
             is_answered = False,
             is_submitted = True,
+            is_correct = True,
             student_answer = None
         )
 
