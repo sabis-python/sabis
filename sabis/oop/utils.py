@@ -48,9 +48,9 @@ class SABISBaseModel(BaseModel):
 
 
 
-def wire(name: str, default: Any = PydanticUndefined) -> Any:
+def wire(name: str, default: Any = PydanticUndefined, **kwargs) -> Any:
     """Field whose validation and serialization key are the same wire key."""
-    return Field(default, validation_alias=name, serialization_alias=name)
+    return Field(default, validation_alias=name, serialization_alias=name, **kwargs)
 
 def clean_datetime(value: Any, handler: ValidatorFunctionWrapHandler) -> str:
     if value is None:

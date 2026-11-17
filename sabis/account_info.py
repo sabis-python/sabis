@@ -124,7 +124,7 @@ class SDPInitialData(SDPData):
         actual_data += '=' * (len(actual_data) % 4) # Padding till multiple of 4
 
         try:
-            decoded_data = base64.b64decode(actual_data).decode('utf-8')
+            decoded_data = base64.urlsafe_b64decode(actual_data).decode('utf-8')
             decoded_json: dict[str, str] = json.loads(decoded_data)
         except PaddingError as exec:
             raise JWTFormatError("Something went wrong in padding for Base64 conversion.") from exec
