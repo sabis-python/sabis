@@ -42,12 +42,6 @@ class MultipleChoiceComponent(Component):
     answering_time: float = wire('P_AnsweringTime')
 
     selected_indexes: set[int] = Field(default_factory=set, exclude=True)
-    @property
-    def total_weight(self):
-        """Returns the total_weight of the question (Mirroring SDP code)."""
-        if self.part_settings.correction_credit_rule == "full":
-            return self.weight
-        return sum(choice.weight for choice in self.choices)
 
     @property
     def is_answered(self):
@@ -109,7 +103,7 @@ class MultipleChoiceComponent(Component):
             and len(self.selected_indexes) == len(self.correct_answer_indexes)
         )
 
-        earned_weight = self.total_weight if correct else 0
+        earned_weight = self.weight if correct else 0
 
         if self.part_settings.correction_credit_rule == "full":
             part_data = PartData(
