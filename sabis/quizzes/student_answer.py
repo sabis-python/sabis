@@ -27,9 +27,6 @@ class ElementData:
     type_code: str
     """The element's type code."""
 
-    answered: bool
-    """ If the element is answered truly or not. """
-
     @property
     def correct_as_num(self):
         return int(self.correct)
@@ -42,7 +39,7 @@ class SubpartsData:
         if detailed:
             return [getattr(element, attr) for element in self._elements]
 
-        if attr in ["correct", "answered"]:
+        if attr == "correct":
             return all(getattr(element,attr) for element in self._elements)
         elif attr in ["current_earned_weight", "total_earned_weight", "earned_weight_at_original"]:
             return sum(getattr(element, attr) for element in self._elements)
@@ -73,22 +70,19 @@ class ComponentResults(SABISBaseModel):
     is_submitted: bool = wire('Submitted')
     student_answer: Any = wire('StudentAnswer')
 
-    component_data: PartData|SubpartsData = Field(exclude=True)
+    component_data: PartData|SubpartsData|None = Field(exclude=True)
 
     retake_index: int = wire('PartRetakeIndex', -1)
     visited_retake_ids: list[str] = wire('VisitedRetakes', default_factory=list)
     retake_list_iteration: int = wire('RetakeListIteration', -1)
     retake_student_answer: list[Any] = wire('RetakeStudentAnswer', default_factory=list)
 
+    is_answered: bool = wire('Answered')
+
     @computed_field(alias="Correct")
     @property
     def is_correct(self) -> int:
         return int(self.component_data.get("correct", detailed=False))
-
-    @computed_field(alias="Answered")
-    @property
-    def is_answered(self) -> bool:
-        return self.component_data.get("answered", detailed=False)
 
     @override
     def to_dict(self, index: int):
@@ -96,7 +90,11 @@ class ComponentResults(SABISBaseModel):
         original['Index'] = index
         return original
 
-
+    @override
+    @classmethod
+    def from_dict(cls, data: dict, component_data: PartData|SubpartsData):
+        print(data)
+        return super().from_dict(data, component_data = component_data)
 # === === === === === === === # Student Answer # === === === === === === === === #
 
 def element_field(alias: str, attr: str, *, detailed: bool = False, return_type) -> Any:
@@ -137,6 +135,8 @@ class StudentAnswer(SABISBaseModel):
     component_results: list[ComponentResults] = Field(exclude=True)
     """Component Results with embedded partsdata and subpartsdata"""
 
+    retakes_weight: list[dict[str, Any]] = wire("RetakesWeight", default_factory = list)
+
     @computed_field(alias="PartsResults")
     @property
     def parts_results(self) -> dict[str, Any]:
@@ -147,10 +147,9 @@ class StudentAnswer(SABISBaseModel):
     @property
     def elements(self) -> list[PartData|SubpartsData]:
         """ The elements in question results."""
-        return [component.component_data for component in self.component_results]
+        return [component.component_data for component in self.component_results if component.component_data is not None]
 
 
-    retakes_weight: list[dict[str, Any]] = wire("RetakesWeight", default_factory = list)
     detailed_parts_correct = element_field("PartsDetailedCorrection", "correct_as_num", detailed=True, return_type=list[int|list[int]])
 
     undetailed_current_weight_at_original = element_field("PartsWeight", "earned_weight_at_original", return_type=list[float])
@@ -187,3 +186,51 @@ class StudentAnswer(SABISBaseModel):
     @property
     def undetailed_parts_correct(self) -> list[int]:
         return [int(element.get('correct', detailed = False)) for element in self.elements]
+
+
+    @classmethod
+    def from_dict(cls, data: dict):
+
+        parts_data = []
+        for (corrects, current_weights_at_original, current_weights, total_weights, disableds, type_codes) in zip(
+            data['PartsDetailedCorrection'], data['PartsDetailedWeight'], data['PartsDetailedPhaseWeight'], data['PartsDetailedWeightCalculated'],
+            data['DisabledPartsDetailed'], data['PartsTypeCode']
+        ):
+            if isinstance(corrects, list):
+                obj = SubpartsData([])
+                for correct, current_weight_at_original, current_weight, total_weight, disabled, type_code in zip(
+                    corrects, current_weights_at_original, current_weights, total_weights, disableds, type_codes
+                ):
+                    obj._elements.append(ElementData(
+                        correct = correct,
+                        earned_weight_at_original = current_weight_at_original,
+                        current_earned_weight = current_weight,
+                        total_earned_weight = total_weight,
+                        disabled = disabled == 1,
+                        type_code = type_code,
+                    ))
+
+            else:
+                obj = PartData(
+                    correct = corrects,
+                    current_earned_weight = current_weights,
+                    disabled = disableds == 1,
+                    earned_weight_at_original = current_weights_at_original,
+                    total_earned_weight = total_weights,
+                    type_code = type_codes
+                )
+
+            parts_data.append(obj)
+
+        results = []
+        for (html_id, component_result), part_data in zip(data['PartsResults'].items(), parts_data, strict= True):
+            obj = ComponentResults.from_dict(component_result, component_data = part_data)
+            results.append(obj)
+
+        print(results)
+        return cls(
+            component_count = data['NumberOfParts'],
+            question_number = data['_Number'],
+            retakes_weight = data['RetakesWeight'],
+            component_results = results
+        )

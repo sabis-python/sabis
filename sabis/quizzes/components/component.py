@@ -19,11 +19,11 @@ class Component(SABISBaseModel):
     parent_html_id: str = wire('P_ParentID')
 
     @property
-    def supports_values(self):
-        return False
+    def result(self):
+        raise NotImplementedError("To be implemented.")
 
-    def to_html(self):
-        raise NotImplementedError("To be implemented")
+    def parse(self):
+        pass
 
     @classmethod
     def from_dict(cls, data: dict, parent_question: QuestionT):
@@ -31,8 +31,12 @@ class Component(SABISBaseModel):
         obj.parse()
         return obj
 
-    def parse(self):
-        pass
+    @property
+    def supports_values(self):
+        return False
+
+    def to_html(self):
+        raise NotImplementedError("To be implemented")
 
     @property
     def markdown_image_handler(self):

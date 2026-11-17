@@ -10,6 +10,7 @@ from ..oop import wire, SABISBaseModel, NulledDatetime, QuerySet, SDPSessionT, Q
 from pydantic import Field
 from .decoder import decode_versions_xml, Version, decode_content_xml
 from .components import Component
+from .student_answer import StudentAnswer
 
 class Question(SABISBaseModel):
     number: str = wire('QuestionNumber')
@@ -87,82 +88,35 @@ class Question(SABISBaseModel):
 
         return {"description": description, "type": type, "versions": versions}
 
+
     def get_student_answer(self) -> dict[Any, Any]:
-        component_responses: list[ComponentResponse] = []
-        detailed_parts_results: list[PartResponse|list[PartResponse]] = []
-        parts_results: list[PartResponse] = []
-        for component in self.components:
-            if 'component_result' in dir(component):
-                result: ComponentResponse = component.component_result
-                component_responses.append(result)
-
-                detailed_parts_results.append(result.part_evaluation)
-                if isinstance(result.part_evaluation, list):
-                    parts_results += (result.part_evaluation)
-                else:
-                    parts_results.append(result.part_evaluation)
-
-        detailed_parts_weight = []
-        detailed_parts_correct = []
-        disabled_parts = []
-        type_codes = []
-        for detailed_part in detailed_parts_results:
-            if not isinstance(detailed_part, list):
-                detailed_parts_weight.append(detailed_part.weight)
-                detailed_parts_correct.append(int(detailed_part.correct))
-                disabled_parts.append(int(detailed_part.disable))
-                type_codes.append(detailed_part.type_code)
-                continue
-
-            parts_weight = [part.weight for part in detailed_part]
-            parts_correct = [int(part.correct) for part in detailed_part]
-            parts_disabled = [int(part.disable) for part in detailed_part]
-            internal_type_codes = [part.type_code for part in detailed_part]
-
-            detailed_parts_weight.append(parts_weight)
-            detailed_parts_correct.append(parts_correct)
-            disabled_parts.append(parts_disabled)
-            type_codes.append(internal_type_codes)
-
-        correct = all(part.correct for part in parts_results)
-        WRONG_FEEDBACK = "<font color=Red>Incorrect Answer(s)! <span class='wrongMark'>✘</span></font>"
-        CORRECT_FEEDBACK = "<font color=Green> Correct Answer(s)!<span class='checkmark'>✔</span></font>"
-
-        feedback = CORRECT_FEEDBACK if correct else WRONG_FEEDBACK
-
-        return {
-            "Correct": int(correct),
-            "PartsCorrection": [int(part.correct) for part in parts_results],
-            "PartsWeight": [part.weight for part in parts_results],
-            "RetakesWeight": [{ "retakeNumber": 0, "retakePercentage": 100, "DetailedWeightCalculated": detailed_parts_weight }],
-            "PartsDetailedWeightCalculated": detailed_parts_weight,
-            "PartsDetailedPhaseWeight": detailed_parts_weight,
-            "DisabledPartsDetailed": disabled_parts,
-            "PartsTypeCode": type_codes,
-            "Feedback": feedback,
-            "QuestionAnswered": True,
-            "HalfAnswered": False,
-            "NumberOfParts": len(self.components),
-            "PartsResults": {component.html_id: component.component_result.student_answer for component in self.components if hasattr(component, 'component_result')},
-            "TotalCorrectAnswersWeight": sum(parts_weight),
-            "TotalCorrectAnswersWeightCalculated": sum(parts_weight),
-            "_Number": self.number
-        }
+        """Build the StudentAnswer payload the SDP server stores for this question.
+        """
+        return StudentAnswer(
+            component_count = len(self.components),
+            question_number = self.number,
+            component_results = [component.result for component in self.components]
+        ).to_dict()
 
     def answer_question(self, questionTime: int, spentTime: int = 0):
         answer = self.get_student_answer()
-        partially_answered = sum(answer['PartsCorrection']) != 0
 
-        print(answer)
+        # Grades derived from the correction result instead of hardcoded
+        # placeholders. QuestionGrade is the achieved fraction of the question's
+        # total weight; pass explicit values if the server expects another scale.
+        total_grade = answer["TotalCorrectAnswersWeightCalculated"]
+        achieved_grade = answer["TotalCorrectAnswersWeight"]
+        question_grade = round(achieved_grade / total_grade, 4) if total_grade else 0
+
         self.sdp_session.post_json(
             "https://sdpsessionplayer.sabis.net/api/quizzes?",
             json = {
             "AccountId": self.sdp_session.sdp_data.identifier.account_id,
             "Answered": answer['QuestionAnswered'],
             "HalfAnswered": answer['HalfAnswered'],
-            "PartiallyAnswered": partially_answered,
+            "PartiallyAnswered": answer['QuestionAnswered'] and not all(answer['PartsCorrection']),
             "PrepListId": -1,
-            "QuestionGrade": 0.5,
+            "QuestionGrade": question_grade,
             "QuestionId": self.id,
             "QuestionModifiedDate": self.modified_date.isoformat("T", "milliseconds"),
             "QuestionNumber": self.number,
@@ -177,9 +131,10 @@ class Question(SABISBaseModel):
             "SessionAccessKey": self.quiz_session.access_key,
             "SessionType": self.quiz_session.session_type,
             "StudentAnswer": json.dumps(answer),
-            "TotalGrade": 1
+            "TotalGrade": total_grade
             }
         )
+
 
 
     def get_components(self) -> QuerySet[Component]:

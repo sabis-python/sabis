@@ -15,10 +15,10 @@ def test_serialization():
         student_answer = {"studentSelection":[2],"OrderedChoices":[0,1,4,2,3]},
         retake_list_iteration = 1,
         retake_student_answer = [4],
+        is_answered = True,
 
         component_data = SubpartsData([ElementData(
             correct = True,
-            answered = True,
             current_earned_weight = 0.6,
             earned_weight_at_original = 1,
             total_earned_weight = 0.6,
@@ -37,3 +37,8 @@ def test_serialization():
     )
 
     assert student_answer.to_dict() == TEST_OBJ
+
+def test_validation():
+    obj = StudentAnswer.from_dict(TEST_OBJ)
+
+    assert TEST_OBJ == obj.to_dict()

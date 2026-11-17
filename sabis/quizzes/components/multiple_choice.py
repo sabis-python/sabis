@@ -1,11 +1,11 @@
 from __future__ import annotations
 from collections.abc import Iterable, Iterator
-from typing import Annotated
+from typing import Annotated, override
 
 from ..markdown_converter import SABISMarkdownConverter
 
 from .component import Component, PartSettings
-from .response import ComponentResponse, PartResponse
+from ..student_answer import ComponentResults, SubpartsData, ElementData
 from ..decode_utils import clean_text
 from ...oop import QuerySet, wire, SABISBaseModel
 from pydantic import BeforeValidator, Field
@@ -18,6 +18,16 @@ class Choice(SABISBaseModel):
 
     def to_html(self):
         return f'<div class="MCChoiceContentHolder" id="{self.html_id}">{self.content}</div>'
+
+    def element_data(self, is_selected: bool = True):
+        return ElementData(
+            correct = self.correct,
+            earned_weight_at_original = self.weight if is_selected else 0,
+            current_earned_weight = self.weight if is_selected else 0,
+            total_earned_weight = self.weight if is_selected else 0,
+            disabled = False,
+            type_code = "MC"
+        )
 
 
 class MultipleChoiceComponent(Component):
@@ -32,12 +42,13 @@ class MultipleChoiceComponent(Component):
     answering_time: float = wire('P_AnsweringTime')
 
     selected_indexes: set[int] = Field(default_factory=set, exclude=True)
+
     @property
     def total_weight(self):
+        """Returns the total_weight of the question (Mirroring SDP code)."""
         if self.part_settings.correction_credit_rule == "full":
             return self.weight
-        else:
-            return sum(choice.weight for choice in self.choices)
+        return sum(choice.weight for choice in self.choices)
 
     @property
     def is_answered(self):
@@ -47,8 +58,6 @@ class MultipleChoiceComponent(Component):
     def is_selectable(self):
         if len(self.selected_indexes) < len(self.correct_answer_indexes):
             return True
-
-        # Selected answers <= Correct answers
         return not self.part_settings.restricted_answer
 
     def select(self, choices: int|Iterator[int]|Choice|Iterable[Choice], auto_coerce: bool = True):
@@ -76,7 +85,6 @@ class MultipleChoiceComponent(Component):
             return
 
         # Coercion
-
         if len(self.selected_indexes) == 1 and len(fixed_choice_indexes) == 1 and auto_coerce:
             self.selected_indexes = set(fixed_choice_indexes)
             return
@@ -85,39 +93,29 @@ class MultipleChoiceComponent(Component):
         else:
             raise ValueError(f"Incorrect choices: {choices}")
 
-    @property
-    def component_result(self):
-        wrong_or_missing_answers = self.correct_answer_indexes.symmetric_difference(self.selected_indexes)
-        missing_answers = self.correct_answer_indexes.difference(self.selected_indexes)
-        selected_correct_answers = self.correct_answer_indexes.intersection(self.selected_indexes)
-        if self.part_settings.correction_credit_rule == "full":
-            correct = len(wrong_or_missing_answers) == 0
-            correct_weight = self.total_weight
-        else: # Partial
-            correct = len(missing_answers) == 0
-            correct_weight = sum(self.choices[index].weight for index in selected_correct_answers)
+    def clear(self):
+        """Deselect everything (player: Reset)."""
+        self.selected_indexes.clear()
 
-        return ComponentResponse(
+    @property
+    @override
+    def result(self) -> ComponentResults:
+        return ComponentResults(
             component_id = self.html_id,
-            component_typecode = self.type_code,
-            parent_id = self.parent_html_id,
-            part_evaluation = [PartResponse(weight = correct_weight, correct = correct, type_code = self.type_code, disable = False)],
+            component_parent_id = self.parent_html_id,
+            component_type = self.type_name,
+            is_answered = self.is_answered,
+            is_submitted = False,
             student_answer = {
-                "ComponentType": self.type_name,
-                "Correct": int(correct),
-                "Submitted": False,
-                "LoadedPart": self.html_id,
-                "Answered": self.is_answered,
-                "PartRetakeIndex": -1,
-                "RetakeListIteration": 0,
-                "StudentAnswer": {
-                    "studentSelection" : list(self.selected_indexes),
-                    "OrderedChoices": self.ordered_choice_indexes,
-                },
-                "VisitedRetakes": [],
-                "RetakeStudentAnswer": [],
+                "studentSelection": list(self.selected_indexes),
+                "OrderedChoices": self.ordered_choice_indexes
             },
+            component_data = SubpartsData([
+                ElementData()
+                for index in
+            ]),
         )
+
 
     # def to_html(self):
     #     choice_htmls = ''.join(choice.to_html() for choice in self.choices)
