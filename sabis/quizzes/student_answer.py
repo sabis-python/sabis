@@ -3,6 +3,7 @@ from typing import Any, override
 
 from ..oop import SABISBaseModel, wire
 from dataclasses import dataclass
+import json
 
 WRONG_FEEDBACK = "<font color=Red>Incorrect Answer(s)! <span class='wrongMark'>✘</span></font>"
 CORRECT_FEEDBACK = "<font color=Green> Correct Answer(s)!<span class='checkmark'>✔</span></font>"
@@ -228,3 +229,7 @@ class StudentAnswer(SABISBaseModel):
             retakes_weight = data['RetakesWeight'],
             component_results = results
         )
+
+    @classmethod
+    def from_json(cls, json_str: str):
+        return cls.from_dict(json.loads(json_str))

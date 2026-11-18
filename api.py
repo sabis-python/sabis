@@ -21,7 +21,5 @@ session = quiz.resume()
 for question in session.questions:
     components = question.get_components()
     for component in components:
-        print(component.given_content)
-        component.select(component.choices[2])
-
+        pass
     question.answer_question(1, 28)

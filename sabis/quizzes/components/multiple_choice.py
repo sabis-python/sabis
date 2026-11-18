@@ -150,3 +150,10 @@ class MultipleChoiceComponent(Component):
             htmls += choice.to_html().strip()
 
         return SABISMarkdownConverter(image_handler = self.markdown_image_handler).convert(htmls)
+
+    @override
+    def set_result(self, initial_result: ComponentResults):
+        student_answer = initial_result.student_answer
+        student_selection =  student_answer['studentSelection']
+
+        self.selected_indexes.update(student_selection)

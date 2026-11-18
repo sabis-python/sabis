@@ -1,10 +1,11 @@
 from __future__ import annotations
 import json
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import urljoin
 
 from ..oop import wire, SABISBaseModel, NulledDatetime, QuerySet, SDPSessionT, QuizT
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 from .decoder import decode_versions_xml, Version, decode_content_xml
 from .components import Component
 from .student_answer import StudentAnswer
@@ -31,6 +32,7 @@ class Question(SABISBaseModel):
     type: int|None = None
     versions: QuerySet[Version]|None = None
     components: QuerySet[Component]|None = None
+    student_answer: StudentAnswer|None = wire('ParsedStudentAnswer', None)
 
     _loaded: bool = False
 
@@ -53,6 +55,8 @@ class Question(SABISBaseModel):
         }
 
         response = self.sdp_session.get_json(URL, params = params)
+
+        self.student_answer = StudentAnswer.from_json(response['PlayerParams']['ParsedStudentAnswer'])
         self.update_with_data(response)
         return response
 
@@ -97,7 +101,7 @@ class Question(SABISBaseModel):
 
     def answer_question(self, questionTime: int, spentTime: int = 0):
         answer = self.get_student_answer()
-
+        self.student_answer = answer
         # Grades derived from the correction result instead of hardcoded
         # placeholders. QuestionGrade is the achieved fraction of the question's
         # total weight; pass explicit values if the server expects another scale.

@@ -3,6 +3,8 @@ import json
 
 from bs4 import BeautifulSoup
 from dataclasses import dataclass
+
+from sabis.quizzes.student_answer import StudentAnswer
 from ..oop import QuerySet, QuestionT
 from enum import StrEnum
 from .components import component_factory, Component
@@ -70,10 +72,11 @@ def decode_versions_xml(content: bytes) -> tuple[str, int, QuerySet[Version]]:
 def decode_content_xml(content: bytes, parent_question: QuestionT) -> QuerySet[Component]:
     text = content.decode()
     soup = BeautifulSoup(text, features = 'xml')
+    student_answer = parent_question.student_answer
 
     components = []
     for component in soup.find_all('Component'):
         data = json.loads(component.find('c_ComponentObject').string)
-        components.append(component_factory(data, parent_question = parent_question))
+        components.append(component_factory(data, parent_question = parent_question, student_answer = student_answer))
 
     return QuerySet(components)

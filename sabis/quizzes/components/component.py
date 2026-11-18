@@ -1,3 +1,5 @@
+from sabis.quizzes.student_answer import ComponentResults
+
 from ...oop import SABISBaseModel, wire, QuestionT
 from ..markdown_converter import ImageHandler, SABISMarkdownConverter
 from pydantic import Field
@@ -18,11 +20,10 @@ class Component(SABISBaseModel):
 
     parent_html_id: str = wire('P_ParentID')
 
-    @property
-    def result(self):
-        raise NotImplementedError("To be implemented.")
-
     def parse(self):
+        pass
+
+    def set_result(self, start_result: ComponentResults):
         pass
 
     @classmethod
