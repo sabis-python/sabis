@@ -41,27 +41,33 @@ class AnswerTextbox(SABISBaseModel):
         return not (self.text_method.char_limit and len(response) > self.text_method.char_limit)
 
     def clean_tags(self, text: str, whitelist: tuple[str, ...] = ('sub', 'sup')) -> str:
-        new_soup = BeautifulSoup(text)
-        for tag in new_soup.find_all():
-            name, string = tag.name, tag.string
-            if name not in whitelist:
-                tag = tag.unwrap()
-            elif string is None or string.strip() == "":
+        new_soup = BeautifulSoup(text, features="lxml")
+
+        for tag in new_soup.find_all(True):
+            if tag.name not in whitelist:
+                tag.unwrap()
+                continue
+            text = tag.get_text()
+            if text == "":
                 tag.decompose()
                 continue
-            if string.startswith(' '):
-                tag.insert_before(' ')
-            if string.endswith(' '):
-                tag.insert_after(' ')
-            tag.string = string.strip()
-        return new_soup.get_text()
 
-    def fix_numbers(self, number: str):
+            if text.startswith(" "):
+                tag.insert_before(' ')
+            if text.endswith(" "):
+                tag.insert_after(' ')
+            tag.string = text.strip()
+        return str(new_soup)
+
+    def fix_numbers(self, number: str) -> str:
         number = re.sub(r',(\d{3})', r'\g<1>', number)
-        if not number.isnumeric():
+
+        try:
+            numberified_number: float = float(number)
+        except ValueError:
             return number
 
-        converted_number = float(number) if '.' in number else int(number)
+        converted_number = float(numberified_number) if numberified_number != int(numberified_number) else int(numberified_number)
         return str(converted_number)
 
     def clean_response(self, response: str):
@@ -119,7 +125,7 @@ class DragDropToken(SABISBaseModel):
     image_path: str = wire('P_ImagePath')
 
     thumbnail_width: BLANKABLE_INT = wire('P_ThumbnailWidth')
-    thumbnail_height: BLANKABLE_INT = wire('P_ThumbnailWidth')
+    thumbnail_height: BLANKABLE_INT = wire('P_ThumbnailHeight')
 
     required_width: BLANKABLE_INT = wire('P_RequiredWidth')
     required_height: BLANKABLE_INT = wire('P_RequiredHeight')
