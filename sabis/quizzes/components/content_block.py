@@ -1,5 +1,7 @@
 from __future__ import annotations
-from typing import override
+from typing import Annotated, override
+
+from pydantic import BeforeValidator
 
 from sabis.oop import wire
 from ..student_answer import ComponentResults
@@ -7,8 +9,11 @@ from ..student_answer import ComponentResults
 from .component import Component
 from ..decode_utils import clean_text
 
+def clean_content(texts: list[str]) -> list[str]:
+    return [clean_text(i) for i in texts]
+
 class ContentBlockComponent(Component):
-    content: Annotated[list[str], BeforeValidator(lambda x: clean_text(i) for i in x)] = wire('Content', default_factory = list)
+    content: Annotated[list[str], BeforeValidator(clean_content)] = wire('Content', default_factory = list)
 
     @property
     @override

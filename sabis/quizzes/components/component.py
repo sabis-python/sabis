@@ -47,4 +47,7 @@ class Component(SABISBaseModel):
         )
 
     def to_markdown(self, show_answer_key: bool = True):
-        return SABISMarkdownConverter(image_handler = self.markdown_image_handler).convert(self.to_html())
+        return SABISMarkdownConverter(
+            show_answer_key = show_answer_key,
+            image_handler = self.markdown_image_handler
+        ).convert(self.to_html()).strip()

@@ -19,7 +19,7 @@ class Question(SABISBaseModel):
     quiz_question_id: str = wire('QuizQuestionId')
     modified_date: NulledDatetime = wire('QuestionModifiedDate')
     study_language: str= wire('StudyLanguage')
-    supporting_languages: str = wire('SupportingLanguages')
+    supporting_languages: str|None = wire('SupportingLanguages')
     path_extension: str = wire('QuestionPathExtension')
 
     sdp_session: SDPSessionT|None = Field(repr = False, default = None)
@@ -55,8 +55,10 @@ class Question(SABISBaseModel):
         }
 
         response = self.sdp_session.get_json(URL, params = params)
+        student_answer = response['PlayerParams']['ParsedStudentAnswer']
 
-        self.student_answer = StudentAnswer.from_json(response['PlayerParams']['ParsedStudentAnswer'])
+        if student_answer is not None:
+            self.student_answer = StudentAnswer.from_json()
         self.update_with_data(response)
         return response
 

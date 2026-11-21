@@ -51,5 +51,19 @@ class SABISMarkdownConverter(MarkdownConverter):
         el['src'] = new_src
         return super().convert_img(el, text, parent_tags)
 
+    def convert_span(self, el, text, parent_tags):
+        classes = el.get('class', [])
+        show_answer_key: bool = self.options.get('show_answer_key', False)
+
+        if 'wi-response' in classes:
+            text = el.answer_textbox.correct_answers[0] if show_answer_key else el.string
+            return f'[{text}]'
+        elif 'wi-dragdrop' in classes:
+            print(type(el), el.correct_token, el.selected_token)
+            selected_content = el.selected_token.to_html() if el.selected_token else "----"
+            content = el.correct_token.to_html() if show_answer_key else selected_content
+            text = self.convert(content)
+            return f'[{text}]'
+        return text
 
 convert_html_to_markdown = SABISMarkdownConverter.convert

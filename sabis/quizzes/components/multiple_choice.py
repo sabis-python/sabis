@@ -38,8 +38,8 @@ class MultipleChoiceComponent(Component):
     correct_answer_indexes: set[int] = wire('P_AnswersList')
     ordered_choice_indexes: list[int] = Field(validation_alias='OrderedChoicesCollection', default_factory=list)
 
-    weight: float = wire('P_Weight')
-    answering_time: float = wire('P_AnsweringTime')
+    weight: Annotated[float, BeforeValidator(lambda x: x if x.isnumeric() else 0.0)] = wire('P_Weight', 0.0)
+    answering_time: Annotated[float, BeforeValidator(lambda x: x if x.isnumeric() else 0.0)] = wire('P_AnsweringTime', 0.0)
 
     selected_indexes: set[int] = Field(default_factory=set, exclude=True)
 
