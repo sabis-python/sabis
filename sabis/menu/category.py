@@ -14,7 +14,7 @@ class Category(SABISBaseModel):
 
     @classmethod
     def from_dict(cls, data: dict, sdp_session: SDPSessionT, parent_menu: MenuT) -> Category:
-        subtype, is_document_supporting = CATEGORY_TABLE.get(data["CategoryId"], cls) # unknown id -> base class, degrades gracefully
+        subtype, is_document_supporting = CATEGORY_TABLE.get(data["CategoryId"], (cls, False)) # unknown id -> base class, degrades gracefully
         return subtype(**data, sdp_session=sdp_session, parent_menu=parent_menu)
 
     def get_documents(self) -> QuerySet[Document]:

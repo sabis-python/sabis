@@ -52,7 +52,7 @@ def decode_versions_xml(content: bytes) -> tuple[str, int, QuerySet[Version]]:
         language_id = int(version.find('v_LanguageId').string)
         language_name = version.find('v_LanguageDescription').string
         total_time = float(version.find('v_TotalTime').string)
-        parts_dependent = bool(version.find('v_PartsDependent').string)
+        parts_dependent = (version.find('v_PartsDependent').string.lower()) == "true"
         step_by_step = version.find('v_StepByStep').string
 
         versions.append(Version(

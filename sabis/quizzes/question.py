@@ -58,7 +58,7 @@ class Question(SABISBaseModel):
         student_answer = response['PlayerParams']['ParsedStudentAnswer']
 
         if student_answer is not None:
-            self.student_answer = StudentAnswer.from_json()
+            self.student_answer = StudentAnswer.from_json(student_answer)
         self.update_with_data(response)
         return response
 

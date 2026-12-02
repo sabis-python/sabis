@@ -33,7 +33,7 @@ class SDPSession:
     def __init__(self, fixture_file: Path|None = None):
         self.is_logged_in: bool = False
         self.sdp_data: SDPInitialData|None = None
-        self.fixture_file: Path|None = None
+        self.fixture_file: Path|None = fixture_file
         self.session: UnifiedSession|None = None
 
     def login(self, username: str,  password: str):

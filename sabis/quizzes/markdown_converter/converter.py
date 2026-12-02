@@ -59,7 +59,6 @@ class SABISMarkdownConverter(MarkdownConverter):
             text = el.answer_textbox.correct_answers[0] if show_answer_key else el.string
             return f'[{text}]'
         elif 'wi-dragdrop' in classes:
-            print(type(el), el.correct_token, el.selected_token)
             selected_content = el.selected_token.to_html() if el.selected_token else "----"
             content = el.correct_token.to_html() if show_answer_key else selected_content
             text = self.convert(content)

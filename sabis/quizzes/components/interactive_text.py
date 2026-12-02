@@ -31,7 +31,7 @@ class AnswerTextbox(SABISBaseModel):
     text_method: TextMethod = wire('StudentTextInput')
     supports_script_toolbar: bool = wire('supportsScriptsToolbar')
     ignored_chars: list[str] = wire('P_IgnoreCharactersList')
-    is_case_insensitive: bool = wire('P_AnswerIsCaseSensitive')
+    is_case_sensitive: bool = wire('P_AnswerIsCaseSensitive')
     correct_answers: list[str] = wire('P_Answers')
 
     response: str|None = None
@@ -82,7 +82,7 @@ class AnswerTextbox(SABISBaseModel):
             response = response.replace(ignored_char, '')
 
         response = self.fix_numbers(response)
-        if self.is_case_insensitive:
+        if not self.is_case_sensitive:
             response = response.lower()
 
         return response
@@ -92,8 +92,11 @@ class AnswerTextbox(SABISBaseModel):
             raise ValueError("This response is too long.")
 
         self.response = self.clean_response(response)
+        response_soup = BeautifulSoup(self.response, features='lxml').body
         if self.tag:
-            self.tag.string = self.response
+            self.tag.clear()
+            for node in response_soup:
+                self.tag.append(node)
         return response
 
     @property
@@ -157,7 +160,9 @@ class DragDropToken(SABISBaseModel):
 class DragDropCollection(SABISBaseModel):
     tokens: Annotated[QuerySet[DragDropToken], BeforeValidator(lambda x: x.values())] = wire('P_DragDropObjects', default_factory = QuerySet)
     working_tray: Annotated[QuerySet[DragDropToken], BeforeValidator(lambda x: x.values())] = wire('P_DragDropObjects', default_factory = QuerySet)
-    tags: QuerySet[Tag] = Field(default_factory = QuerySet, exclude = True)
+    tags: QuerySet[DragDropZoneTag] = Field(default_factory = QuerySet, exclude = True)
+
+    use_once: bool = wire('P_UseOnce')
 
     @property
     def is_blank(self):
@@ -180,11 +185,20 @@ class DragDropCollection(SABISBaseModel):
         else:
             index = token
 
-        tag.selected_dragdrop = self.working_tray.pop(index)
-        tag.string = tag.selected_dragdrop.to_html('required')
+        if self.use_once:
+            tag.selected_dragdrop = self.working_tray.pop(index)
+        else:
+            tag.selected_dragdrop = self.working_tray[index]
+
+        contents = tag.selected_dragdrop.to_html('required')
+        contents_soup = BeautifulSoup(contents, features='lxml').body
+
+        tag.clear()
+        for node in contents_soup.contents:
+            tag.append(node)
         return tag
 
-    def clear(self):
+    def reset(self):
         for tag in self.tags:
             tag.selected_dragdrop = None
         self.working_tray = self.tokens
@@ -195,19 +209,20 @@ class DragDropCollection(SABISBaseModel):
 
 class DragDropZoneTag(Tag):
     def set_dragdrop_collection(self, drag_dropcollection: DragDropCollection):
-        self.dragdrap_collection: DragDropCollection = drag_dropcollection
+        self.dragdrop_collection: DragDropCollection = drag_dropcollection
         self.selected_dragdrop: None|DragDropToken = None
         drag_dropcollection.tags.append(self)
 
     def fill(self, token: int|DragDropToken):
-        self.dragdrap_collection.fill_tag(self, token)
+        self.dragdrop_collection.fill_tag(self, token)
 
     @property
     def correct_token(self):
-        return self.dragdrap_collection.tokens.get(id = self['id'])
+        return self.dragdrop_collection.tokens.get(id = self['objectid'])
 
-    def clear(self):
-        self.dragdrap_collection.working_tray.append(self.selected_dragdrop)
+    def reset(self):
+        if self.dragdrop_collection.use_once:
+            self.dragdrop_collection.working_tray.append(self.selected_dragdrop)
 
 #====================================================================#
 

@@ -284,7 +284,7 @@ class LazyQuerySet[T](QuerySet[T]):
                 item.load()
             yield item
 
-    def __getitem__(self, index: int | slice) -> T | Self[T]:
+    def __getitem__(self, index: int | slice) -> T | Self:
         item = super().__getitem__(index)
         if isinstance(index, slice):
             return item                      # same objects; primed when accessed

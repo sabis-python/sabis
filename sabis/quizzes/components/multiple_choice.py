@@ -53,7 +53,7 @@ class MultipleChoiceComponent(Component):
             return True
         return not self.part_settings.restricted_answer
 
-    def select(self, choices: int|Iterator[int]|Choice|Iterable[Choice], auto_coerce: bool = True):
+    def select(self, choices: int|Iterator[int]|Choice|Iterator[Choice], auto_coerce: bool = True):
         if isinstance(choices, Choice):
             index = self.choices.index(choices)
             fixed_choice_indexes: list[int] = [index]

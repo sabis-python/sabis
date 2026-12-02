@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import Self
 
 from ..oop import LazyQuerySet, wire, SABISBaseModel, SDPSessionT, QuizT
 from .question import Question

@@ -121,7 +121,7 @@ class SDPInitialData(SDPData):
            raise JWTFormatError("Too few segments in JWT tokens: must be more than 2")
 
         actual_data: str = segments[1]
-        actual_data += '=' * (len(actual_data) % 4) # Padding till multiple of 4
+        actual_data += '=' * (-len(actual_data) % 4) # Padding till multiple of 4
 
         try:
             decoded_data = base64.urlsafe_b64decode(actual_data).decode('utf-8')
