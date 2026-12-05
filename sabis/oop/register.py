@@ -1,5 +1,6 @@
 from typing import Any, ClassVar, Self
-from pydantic import ModelWrapValidatorHandler, model_validator
+from pydantic import model_validator
+from pydantic.functional_validators import ModelWrapValidatorHandler
 from pydantic.fields import FieldInfo
 from .utils import SABISBaseModel
 
