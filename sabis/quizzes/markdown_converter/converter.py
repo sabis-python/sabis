@@ -56,13 +56,18 @@ class SABISMarkdownConverter(MarkdownConverter):
         show_answer_key: bool = self.options.get('show_answer_key', False)
 
         if 'wi-response' in classes:
-            text = el.answer_textbox.correct_answers[0] if show_answer_key else el.string
-            return f'[{text}]'
+            if show_answer_key and el.answer_textbox.correct_answers:
+                answer_text = el.answer_textbox.correct_answers[0]
+            else:
+                answer_text = el.get_text()
+            return f'[{answer_text}]'
         elif 'wi-dragdrop' in classes:
-            selected_content = el.selected_token.to_html() if el.selected_token else "----"
+            selected = getattr(el, 'selected_dragdrop', None)
+            selected_content = selected.to_html() if selected else "----"
             content = el.correct_token.to_html() if show_answer_key else selected_content
             text = self.convert(content)
             return f'[{text}]'
         return text
 
-convert_html_to_markdown = SABISMarkdownConverter.convert
+def convert_html_to_markdown(html: str, **options) -> str:
+    return SABISMarkdownConverter(**options).convert(html)

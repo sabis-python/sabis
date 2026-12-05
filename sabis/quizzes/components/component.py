@@ -16,9 +16,9 @@ class Component(SABISBaseModel):
     type_name: str = wire('P_Type')
     type_id: int = wire('P_TypeId')
     type_code: str = wire('P_TypeCode')
-    images_dictionary: dict[str, str] = wire('imagesDictionary')
+    images_dictionary: dict[str, str] = wire('imagesDictionary', default_factory=dict)
 
-    parent_html_id: str = wire('P_ParentID')
+    parent_html_id: str | None = wire('P_ParentID', None)
 
     def parse(self):
         pass
@@ -35,6 +35,14 @@ class Component(SABISBaseModel):
     @property
     def supports_values(self):
         return False
+
+    @property
+    def result(self) -> ComponentResults | None:
+        return None
+
+    @property
+    def max_weight(self) -> float | None:
+        return None
 
     def to_html(self):
         raise NotImplementedError("To be implemented")

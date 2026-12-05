@@ -1,11 +1,11 @@
 from __future__ import annotations
+import math
 import re
-from typing import Annotated, Any, override
+from typing import Annotated, override
 
 from bs4 import BeautifulSoup, Tag
 
 from sabis.oop.typing import QuestionT
-from sabis.quizzes.components import content_block
 from sabis.quizzes.markdown_converter.converter import SABISMarkdownConverter
 
 from .component import Component
@@ -60,11 +60,14 @@ class AnswerTextbox(SABISBaseModel):
         return str(new_soup)
 
     def fix_numbers(self, number: str) -> str:
-        number = re.sub(r',(\d{3})', r'\g<1>', number)
+        number = re.sub(r',(?=\d{3})', '', number)
 
         try:
             numberified_number: float = float(number)
         except ValueError:
+            return number
+
+        if not math.isfinite(numberified_number):
             return number
 
         converted_number = float(numberified_number) if numberified_number != int(numberified_number) else int(numberified_number)
@@ -75,16 +78,18 @@ class AnswerTextbox(SABISBaseModel):
         response = response.translate(CLEANING_TABLE)
         response = collapes_spaces(response)
 
-        whitelist = ('sub', 'sup') if self.supports_script_toolbar else tuple()
-        response = self.clean_tags(response, whitelist)
+        # NormalizeAnswer always preserves sup,sub regardless of supportsScriptsToolbar
+        response = self.clean_tags(response, ('sub', 'sup'))
 
-        for ignored_char in self.ignored_chars:
-            response = response.replace(ignored_char, '')
-
-        response = self.fix_numbers(response)
         if not self.is_case_sensitive:
             response = response.lower()
 
+        for ignored_char in sorted(self.ignored_chars, key=len, reverse=True):
+            if ignored_char:
+                target = ignored_char if self.is_case_sensitive else ignored_char.lower()
+                response = response.replace(target, '')
+
+        response = self.fix_numbers(response)
         return response
 
     def type(self, response: str):
@@ -93,14 +98,17 @@ class AnswerTextbox(SABISBaseModel):
 
         self.response = self.clean_response(response)
         response_soup = BeautifulSoup(self.response, features='lxml').body
-        if self.tag:
+        if self.tag and response_soup:
             self.tag.clear()
-            for node in response_soup:
+            for node in list(response_soup.contents):
                 self.tag.append(node)
+
         return response
 
     @property
     def is_correct(self):
+        if self.response is None:
+            return False
         return any(self.clean_response(answer) == self.response for answer in self.correct_answers)
 
 class AnswerTextTag(Tag):
@@ -157,12 +165,15 @@ class DragDropToken(SABISBaseModel):
     def to_tray_html(self):
         return f'<div id="drag_{self.id}">{self.to_html('thumbnail')}</div>'
 
+def _dict_values_or_list(x):
+    return list(x.values()) if isinstance(x, dict) else x
+
 class DragDropCollection(SABISBaseModel):
-    tokens: Annotated[QuerySet[DragDropToken], BeforeValidator(lambda x: x.values())] = wire('P_DragDropObjects', default_factory = QuerySet)
-    working_tray: Annotated[QuerySet[DragDropToken], BeforeValidator(lambda x: x.values())] = wire('P_DragDropObjects', default_factory = QuerySet)
+    tokens: Annotated[QuerySet[DragDropToken], BeforeValidator(_dict_values_or_list)] = wire('P_DragDropObjects', default_factory = QuerySet)
+    working_tray: Annotated[QuerySet[DragDropToken], BeforeValidator(_dict_values_or_list)] = wire('P_DragDropObjects', default_factory = QuerySet)
     tags: QuerySet[DragDropZoneTag] = Field(default_factory = QuerySet, exclude = True)
 
-    use_once: bool = wire('P_UseOnce')
+    use_once: bool = wire('P_UseOnce', False)
 
     @property
     def is_blank(self):
@@ -176,7 +187,7 @@ class DragDropCollection(SABISBaseModel):
     @classmethod
     def from_dict(cls, data: dict):
         obj = super().from_dict(data)
-        obj.working_tray = obj.tokens
+        obj.working_tray = QuerySet(obj.tokens)
         return obj
 
     def fill_tag(self, tag: DragDropZoneTag, token: int|DragDropToken):
@@ -190,18 +201,22 @@ class DragDropCollection(SABISBaseModel):
         else:
             tag.selected_dragdrop = self.working_tray[index]
 
+        tag['dropedObjectId'] = tag.selected_dragdrop.id
         contents = tag.selected_dragdrop.to_html('required')
         contents_soup = BeautifulSoup(contents, features='lxml').body
 
         tag.clear()
-        for node in contents_soup.contents:
-            tag.append(node)
+        if contents_soup:
+            for node in list(contents_soup.contents):
+                tag.append(node)
         return tag
 
     def reset(self):
         for tag in self.tags:
             tag.selected_dragdrop = None
-        self.working_tray = self.tokens
+            tag.attrs.pop('dropedObjectId', None)
+            tag.clear()
+        self.working_tray = QuerySet(self.tokens)
 
     def to_tray_html(self):
         return ' '.join(token.to_tray_html() for token in self.tokens)
@@ -218,19 +233,25 @@ class DragDropZoneTag(Tag):
 
     @property
     def correct_token(self):
-        return self.dragdrop_collection.tokens.get(id = self['objectid'])
+        target_id = self.get('objectid') or self.get('id')
+        return self.dragdrop_collection.tokens.get(id = target_id)
 
     def reset(self):
-        if self.dragdrop_collection.use_once:
+        if self.selected_dragdrop is not None and self.dragdrop_collection.use_once:
             self.dragdrop_collection.working_tray.append(self.selected_dragdrop)
+        self.selected_dragdrop = None
+        self.attrs.pop('dropedObjectId', None)
+        self.clear()
 
 #====================================================================#
 
 
 def parse_soup(html: str, textboxes: QuerySet[AnswerTextbox], dragdrop_collection: DragDropCollection):
     soup = BeautifulSoup(html, features='lxml').body
-    if (soup.children) and len([child for child in soup.children]) == 1:
-        soup = next(soup.children)
+    if soup is None:
+        soup = BeautifulSoup('', features='lxml')
+    elif len(soup.contents) == 1 and isinstance(soup.contents[0], Tag):
+        soup = soup.contents[0]
 
     for answer_tag in soup.find_all('span', class_='wi-response'):
         my_textbox = textboxes.get(id=answer_tag.get('id'))
@@ -248,10 +269,26 @@ class InteractiveTextComponent(Component):
     answer_content: Annotated[str, BeforeValidator(clean_text)] = wire('P_AnswerContent')
     content: Annotated[str, BeforeValidator(clean_text)] = wire('P_Content')
 
-    textboxes: Annotated[QuerySet[AnswerTextbox], BeforeValidator(lambda x: x.values())] = wire('P_OpenResponseCollection')
+    textboxes: Annotated[QuerySet[AnswerTextbox], BeforeValidator(_dict_values_or_list)] = wire('P_OpenResponseCollection', default_factory=QuerySet)
     dragdrop_collection: DragDropCollection = wire('P_DragDropCollection')
 
     annotated_content: BeautifulSoup|None = None
+
+    @property
+    @override
+    def supports_values(self):
+        return True
+
+    @property
+    @override
+    def max_weight(self) -> float:
+        total = sum(float(tb.weight) for tb in self.textboxes)
+        for tag in self.dragdrop_collection.tags:
+            try:
+                total += float(tag.correct_token.weight)
+            except Exception:
+                pass
+        return total
 
     @classmethod
     @override
@@ -260,6 +297,7 @@ class InteractiveTextComponent(Component):
         obj.annotated_content = parse_soup(obj.content, obj.textboxes, obj.dragdrop_collection)
         return obj
 
+    @override
     def to_html(self):
         return self.to_internal_html() + str(self.annotated_content)
 

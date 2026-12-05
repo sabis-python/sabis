@@ -41,7 +41,7 @@ class SubpartsData:
             return [getattr(element, attr) for element in self._elements]
 
         if attr == "correct":
-            return all(getattr(element,attr) for element in self._elements)
+            return bool(self._elements) and all(getattr(element, attr) for element in self._elements)
         elif attr in ["current_earned_weight", "total_earned_weight", "earned_weight_at_original"]:
             return sum(getattr(element, attr) for element in self._elements)
         elif attr not in dir(ElementData):
@@ -108,19 +108,39 @@ class StudentAnswer(SABISBaseModel):
     @property
     def is_correct(self) -> bool:
         """ If all parts of the question were answered correctly (after or before retake)"""
-        return sum(self.undetailed_parts_correct) == len(self.undetailed_parts_correct)
+        parts = self.undetailed_parts_correct
+        return bool(parts) and sum(parts) == len(parts)
 
     @computed_field(alias="QuestionAnswered")
     @property
     def is_question_answered(self) -> bool:
-        """ If any part of the question was answered at all."""
-        return any(result.is_answered for result in self.component_results)
+        """ If any enabled part of the question was answered at all."""
+        enabled = [result for result in self.component_results if not result.is_submitted]
+        answered_enabled = sum(1 for result in enabled if result.is_answered)
+        return self.component_count >= 1 and 0 < answered_enabled <= len(enabled)
 
     @computed_field(alias="HalfAnswered")
     @property
     def is_half_answered(self) -> bool:
-        """ If any part of the question was answered, as long as not all parts were answered."""
-        return self.is_question_answered and not all(result.is_answered for result in self.component_results)
+        """ If any enabled part of the question was answered, as long as not all enabled parts were answered."""
+        enabled = [result for result in self.component_results if not result.is_submitted]
+        answered_enabled = sum(1 for result in enabled if result.is_answered)
+        return self.component_count > 1 and 0 < answered_enabled < len(enabled)
+
+    @property
+    def is_partially_answered(self) -> bool:
+        """Matches online-quiz-navigation.js PartiallyAnswered calculation."""
+        if self.is_half_answered:
+            return True
+        if not self.is_question_answered or self.is_correct:
+            return False
+        for part in self.detailed_parts_correct:
+            if isinstance(part, list):
+                if any(item == 1 for item in part):
+                    return True
+            elif part == 1:
+                return True
+        return False
 
     component_count: int = wire("NumberOfParts")
     """ The Number of components in a question."""
@@ -176,7 +196,16 @@ class StudentAnswer(SABISBaseModel):
     @computed_field(alias="Feedback")
     @property
     def feedback(self) -> str:
-        return "<br>".join(element.feedback for element in self.elements)
+        if self.is_correct:
+            return CORRECT_FEEDBACK
+        has_any_correct = any(
+            bool(element.get('correct', detailed=False))
+            or (isinstance(element, SubpartsData) and any(el.correct for el in element._elements))
+            for element in self.elements
+        )
+        if has_any_correct:
+            return "<br/>".join(element.feedback for element in self.elements)
+        return WRONG_FEEDBACK
 
     @computed_field(alias="PartsCorrection")
     @property
@@ -198,7 +227,7 @@ class StudentAnswer(SABISBaseModel):
                     corrects, current_weights_at_original, current_weights, total_weights, disableds, type_codes
                 ):
                     obj._elements.append(ElementData(
-                        correct = correct,
+                        correct = bool(correct),
                         earned_weight_at_original = current_weight_at_original,
                         current_earned_weight = current_weight,
                         total_earned_weight = total_weight,
@@ -208,7 +237,7 @@ class StudentAnswer(SABISBaseModel):
 
             else:
                 obj = PartData(
-                    correct = corrects,
+                    correct = bool(corrects),
                     current_earned_weight = current_weights,
                     disabled = disableds == 1,
                     earned_weight_at_original = current_weights_at_original,
