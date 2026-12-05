@@ -7,7 +7,6 @@ from requests.sessions import Session
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from .exceptions import IncorrectAuthentication, SDPRequestError
-import vcr
 
 TIMEOUT = (10, 30)
 RETRIES = 3
@@ -20,25 +19,18 @@ def get_cookies(response: Response) -> RequestsCookieJar:
     return cookies
 
 class UnifiedSession(Session):
-    def __init__(self, fixture_file: Path|None = None) -> None:
+    def __init__(self) -> None:
         super().__init__()
 
         retries = Retry(total=RETRIES, backoff_factor=0.5, status_forcelist=(429, 500, 502, 503, 504))
         self.mount("https://", HTTPAdapter(max_retries=retries))
         self.mount("http://", HTTPAdapter(max_retries=retries))
 
-        self.fixture_file: Path|None = fixture_file
-
     def request(self, method: str, url: str, *args, **kwargs):
         kwargs.setdefault("timeout", TIMEOUT)
 
         try:
-            if self.fixture_file:
-                with vcr.use_cassette(self.fixture_file, record_mode = "all"):
-                    response = super().request(method, url, *args, **kwargs)
-            else:
-                response = super().request(method, url, *args, **kwargs)
-
+            response = super().request(method, url, *args, **kwargs)
         except Timeout as exc:
             raise SDPRequestError(f"{method} {url}: timed out after {kwargs['timeout']}s") from exc
         except RequestException as exc:
@@ -55,6 +47,4 @@ class UnifiedSession(Session):
             raise SDPRequestError(f"{message}\n{snippet}" if snippet else message, response) from exc
 
         self.cookies.update(get_cookies(response))
-
-
         return response

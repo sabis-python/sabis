@@ -30,14 +30,13 @@ def require_auth(func=None, *, require_data: bool = False):
     return wrapper
 
 class SDPSession:
-    def __init__(self, fixture_file: Path|None = None):
+    def __init__(self):
         self.is_logged_in: bool = False
         self.sdp_data: SDPInitialData|None = None
-        self.fixture_file: Path|None = fixture_file
         self.session: UnifiedSession|None = None
 
     def login(self, username: str,  password: str):
-        session: UnifiedSession = login(username, password, self.fixture_file)
+        session: UnifiedSession = login(username, password)
 
         self.session = session
         self.is_logged_in = True
@@ -123,7 +122,7 @@ class SDPSession:
         storable_cookie_jar.save(str(resultant_path), ignore_discard=True, ignore_expires=True)
 
     @classmethod
-    def resume(cls, path: str|Path, fixture_file: Path|None = None):
+    def resume(cls, path: str|Path):
         resultant_path = Path(path).absolute()
         cookiejar = LWPCookieJar()
         cookiejar.load(str(resultant_path), ignore_discard=True, ignore_expires=True)
@@ -134,7 +133,7 @@ class SDPSession:
 
         new_obj = cls()
         new_obj.is_logged_in = True
-        new_obj.session = UnifiedSession(fixture_file = fixture_file)
+        new_obj.session = UnifiedSession()
         new_obj.session.cookies.update(new_cookie_jar)
 
         new_obj.sdp_data = SDPInitialData.from_jwt_key(new_cookie_jar.get('l'))
@@ -143,13 +142,13 @@ class SDPSession:
         return new_obj
 
     @classmethod
-    def resume_or_login_and_save(cls, path: str|Path, username: str, password: str, fixture_file: Path|None = None):
+    def resume_or_login_and_save(cls, path: str|Path, username: str, password: str):
         path = Path(path)
         try:
             if path.exists():
-                obj = cls.resume(path, fixture_file)
+                obj = cls.resume(path)
             else:
-                obj = cls(fixture_file).login(username, password)
+                obj = cls().login(username, password)
         except IncorrectAuthentication:
             obj = cls().login(username, password)
 

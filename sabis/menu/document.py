@@ -51,4 +51,5 @@ class Document(SABISBaseModel):
             file_path.open('wb') as fhandle,
             self.sdp_session.session.get(self.download_url, stream = True) as response
         ):
+            response.raw.decode_content = True
             shutil.copyfileobj(response.raw, fhandle)

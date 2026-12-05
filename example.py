@@ -1,7 +1,6 @@
 #!/usr/bin/env python3)
 from dotenv import dotenv_values
 from sabis import SDPSession
-from pathlib import Path
 
 from sabis.quizzes.components.interactive_text import InteractiveTextComponent
 
@@ -10,7 +9,6 @@ sdp = SDPSession.resume_or_login_and_save(
     path = './save.txt',
     username = config['USERNAME'],
     password = config['PASSWORD'],
-   # fixture_file = Path("./fixture.yaml")
 )
 week = sdp.get_term_weeks().get(week_number = 13)
 

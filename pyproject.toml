@@ -1,6 +1,6 @@
 [project]
 name = "sabis"
-version = "0.1.0"
+version = "0.0.1"
 description = "A full python API for the SABIS Digital Platform."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -10,7 +10,6 @@ dependencies = [
     "pillow==13.0.0",
     "pydantic==2.14.2",
     "requests==2.34.2",
-    "vcrpy==9.4.2",
 ]
 
 [build-system]
@@ -22,10 +21,11 @@ module-name = "sabis"
 namespace = true
 
 [tool.ruff.lint]
-ignore = ["I001", "EXE002"]
+ignore = ["I001", "EXE002", "RUF059"]
 
 [tool.pyright]
-reportIncompatibleMethodOverride = "none"
+typeCheckingMode = "basic"
+reportOptionalMemberAccess = "hint"
 
 [dependency-groups]
 dev = [

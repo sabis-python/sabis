@@ -69,7 +69,8 @@ def _resolve_attr(obj: Any, path: str) -> Any:
 def _make_hashable(obj: Any) -> Any:
     """Recursively convert unhashable types (dicts, models, custom objects, lists) into hashable tuples."""
     try:
-        return hash(obj)
+        hash(obj)
+        return obj
     except TypeError:
         pass
 
